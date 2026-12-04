@@ -14,6 +14,7 @@ dependencies = [
     "uvicorn>=0.29",
     "sqlalchemy>=2",                       # 앱 DB — 사용자 · 위젯 (APP_DATABASE_URL)
     "pyjwt>=2.8",                          # 로그인 토큰 (HS256)
+    "bcrypt>=4",                           # 비밀번호 해시
 ]
 
 [project.optional-dependencies]
