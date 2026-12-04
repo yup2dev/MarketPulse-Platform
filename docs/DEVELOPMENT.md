@@ -187,3 +187,17 @@ providers/process_models/stock/price_performance.py  PricePerformanceData       
 - 모델 이름은 `fetcher_dict` 에 등록한 이름 그대로다. 표준 이름(`Series`)으로 묶은 경로는 없다.
 - 앱이 뜰 때 Registry 를 훑어 경로마다 그 모델의 파라미터 · 선택지를 `/docs` 에 싣는다 (`app/api/data.py`). 새 모델은 등록하면 끝이다.
 - 데이터가 아닌 API(로그인 · 메뉴 · 위젯 설정 · 저장소)는 `app/api/` 에 `router = APIRouter(...)` 파일을 두면 붙는다 (`include_routers`).
+
+## 배포 — main 에 push 하면 저절로
+
+| 대상 | 무엇이 | 어떻게 |
+|---|---|---|
+| API 서버 (AWS Lightsail `/opt/marketpulse`) | `.github/workflows/deploy-backend.yml` | 테스트(`test.yml`) 통과 → 이미지 빌드 → `ghcr.io/yup2dev/marketpulse-platform:<sha>` → SSH 로 `docker compose` 의 app 만 교체 |
+| 화면 (Vercel `frontend`, finance.dns-co.kr) | Vercel Git 연동 | 루트 폴더 `web`, `npm run build`. `VITE_API_URL` 은 Vercel 환경 변수 |
+
+- 서버 배포는 `MarketPulsePlatform/**` · `pyproject.toml` · `Dockerfile` · `docker-compose.yml` 이 바뀐 push 에서만 돈다. 손으로는 Actions → Deploy Backend → Run workflow.
+- 바꾸기 전에 DB 를 `data/marketpulse.db.bak-deploy-<시각>` 으로 백업한다 (최근 2개). 2분 안에 `/health` 가 안 되면 이전 compose · 이미지로 되돌리고 실패로 끝난다.
+- 저장소 시크릿: `SERVER_HOST` · `SERVER_USER` · `SERVER_SSH_KEY`. 이미지 저장소(ghcr) 는 `GITHUB_TOKEN` 을 쓴다.
+- 서버의 `/opt/marketpulse/.env` (저장소에 두지 않는다): `SECRET_KEY` · `CORS_ORIGINS` · 운영자 키(`FRED_API_KEY` …, `.env.example`). DB 경로 · Redis · 쿠키 Secure 는 `docker-compose.yml` 이 정한다.
+- 서버에는 `local` extra(yfinance) 를 넣지 않는다 — 사용자 PC exe 전용. 사용자 키도 서버에 두지 않는다.
+- 기준 데이터(메뉴 · 코드 · 카탈로그)는 배포가 넣지 않는다 — 서버 DB 에 직접 적재한다 (위 '기준 데이터').

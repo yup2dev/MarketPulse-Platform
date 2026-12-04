@@ -1,0 +1,51 @@
+# 운영 (AWS Lightsail /opt/marketpulse) — 배포 워크플로가 이 파일을 서버에 복사하고 app 만 새 이미지로 바꾼다.
+# 비밀 값 · 운영자 키는 서버의 /opt/marketpulse/.env (저장소에 두지 않는다):
+#   SECRET_KEY · CORS_ORIGINS · FRED_API_KEY · ECOS_API_KEY · KOSIS_API_KEY · … (.env.example)
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: marketpulse-redis
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --maxmemory 32mb --maxmemory-policy allkeys-lru --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  app:
+    image: ${APP_IMAGE:-ghcr.io/yup2dev/marketpulse-platform:latest}
+    container_name: marketpulse-app
+    mem_limit: 300m
+    env_file: .env
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      # 데이터 DB 와 앱 DB 는 같은 SQLite 파일 (배치 적재 표 + 사용자 · 위젯 · 메뉴 · 기준 데이터)
+      DATABASE_URL: sqlite:////app/data/marketpulse.db
+      APP_DATABASE_URL: sqlite:////app/data/marketpulse.db
+      REDIS_URL: redis://redis:6379/${REDIS_DB:-0}
+      CACHE_PROVIDERS: ${CACHE_PROVIDERS:-fred,ecos,kosis,oecd,bls,eia}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  redis_data:
+    driver: local

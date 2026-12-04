@@ -8,7 +8,7 @@
 """
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Integer, String, Text
+from sqlalchemy import Column, DateTime, Index, Integer, String, Text
 
 from .base import Base
 
@@ -33,10 +33,14 @@ class QuantFactorCatalog(Base):
 
     category  factor (패널의 팩터 z 열) · model (패널의 p_<key> 열) · macro (패널의 '^' 지표, sub = rate | price)
               · benchmark (패널의 '^' 지수 또는 equal) · universe (패널의 universe 값)
-    key       패널의 열 이름 · 코드. name 이 화면 이름, desc 가 설명
+    key       패널의 열 이름 · 코드. name 이 화면 이름, desc 가 설명. 분류 안에서 하나 (^SOX 는 매크로 지표이자 벤치마크)
     """
 
     __tablename__ = 'quant_factor_catalog'
+    __table_args__ = (
+        Index('ux_quant_factor_catalog_category_key', 'category', 'key', unique=True),
+        Index('ix_quant_factor_catalog_category', 'category'),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     key = Column(String(50), nullable=False)

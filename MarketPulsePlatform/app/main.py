@@ -48,7 +48,7 @@ def _error(exc: MpError) -> JSONResponse:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="MarketPulsePlatform", version="0.1.0", lifespan=lifespan,
+    app = FastAPI(title="MarketPulsePlatform", version="1.0.0", lifespan=lifespan,
                   dependencies=[Depends(capture_route)])   # 계측이 경로 템플릿으로 묶게
     app.add_middleware(RequestMetricsMiddleware)
     origins = get_settings().cors_origins
