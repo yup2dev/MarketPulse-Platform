@@ -1,0 +1,5 @@
+[
+ {"strategy_id": "builtin-ml-stack", "user_id": null, "name": "멀티팩터 + ML 융합 (스태킹)", "description": "세 모델의 표본 밖 확률을 스태킹으로 합친 점수 상위 종목", "universe": "sp500", "score_kind": "ml", "model": "stack", "top_n": 30, "rebalance": "M", "sort_seq": 1, "use_yn": "Y"},
+ {"strategy_id": "builtin-multifactor", "user_id": null, "name": "멀티팩터 동일 비중", "description": "가격 팩터 6개 z-점수의 동일 비중 평균 상위 종목", "universe": "sp500", "score_kind": "factor", "model": null, "top_n": 30, "rebalance": "M", "sort_seq": 2, "use_yn": "Y"},
+ {"strategy_id": "builtin-momentum", "user_id": null, "name": "모멘텀 단일", "description": "12-1 모멘텀 상위 종목", "universe": "sp500", "score_kind": "factor", "model": null, "top_n": 30, "rebalance": "M", "sort_seq": 3, "use_yn": "Y"}
+]

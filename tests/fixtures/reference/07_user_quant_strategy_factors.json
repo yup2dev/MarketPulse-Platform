@@ -1,0 +1,9 @@
+[
+ {"strategy_id": "builtin-multifactor", "factor_id": "mom_12_1", "weight": 1.0},
+ {"strategy_id": "builtin-multifactor", "factor_id": "mom_6_1", "weight": 1.0},
+ {"strategy_id": "builtin-multifactor", "factor_id": "rev_1m", "weight": 1.0},
+ {"strategy_id": "builtin-multifactor", "factor_id": "lowvol", "weight": 1.0},
+ {"strategy_id": "builtin-multifactor", "factor_id": "high52", "weight": 1.0},
+ {"strategy_id": "builtin-multifactor", "factor_id": "trend", "weight": 1.0},
+ {"strategy_id": "builtin-momentum", "factor_id": "mom_12_1", "weight": 1.0}
+]

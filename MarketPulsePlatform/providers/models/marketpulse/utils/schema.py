@@ -1,0 +1,157 @@
+"""marketpulse 가 읽고 쓰는 테이블.
+
+    MBS_IN_QUANT_PANEL        월별 패널 (월말 × 종목) — 배치(build_quant)가 적재. 백테스트 · 퀀트 화면의 재료
+    MBS_IN_STK_PROFILE        종목 프로필 (이름 · 섹터 · 시가총액만) — 포트폴리오 구성 · 순위 표시
+    MBS_IN_QUANT_SNAPSHOT     퀀트 산출물 (팩터 성과 · 모델 검증 · 국면 …) — 배치가 적재
+    QuantFactorCatalog        퀀트 재료 목록 (팩터 · 모델 · 매크로 지표 · 벤치마크 · 유니버스) — DB 에 직접 적재한다
+    UserQuantStrategy(+Factor)    사용자 전략 (user_id NULL = 기본 제공)
+    UserQuantPortfolio(+Item)     사용자 종목 묶음
+
+user_quant_* · quant_factor_catalog 는 app/db/orm 에도 같은 테이블이 선언돼 있다 — provider 는 app 을 import 할 수 없어서(층 규칙) 따로 둔다.
+여기서는 읽고 쓰는 칸만 선언한다 (users 외래키는 걸지 않는다 — 이 메타데이터에 users 가 없다).
+운영은 데이터와 사용자 테이블이 한 파일이라 DbFetcher 의 세션 하나로 둘 다 읽는다.
+"""
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DECIMAL, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import declarative_base, relationship
+
+Base = declarative_base()
+
+
+class MBS_IN_QUANT_PANEL(Base):
+    """퀀트 월별 패널 — t 월말 행의 점수는 t 월말까지의 가격만 쓰고, fwd_ret 은 t+1 월 수익률이다.
+    벤치마크 지수는 stk_cd 가 '^' 로 시작하는 행 (점수 없음, close · fwd_ret 만)."""
+
+    __tablename__ = 'mbs_in_quant_panel'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    universe = Column(String(30), nullable=False)
+    base_ymd = Column(Date, nullable=False)
+    stk_cd = Column(String(20), nullable=False)
+    close = Column(Float)
+    fwd_ret = Column(Float)
+    mom_12_1 = Column(Float)
+    mom_6_1 = Column(Float)
+    rev_1m = Column(Float)
+    lowvol = Column(Float)
+    high52 = Column(Float)
+    trend = Column(Float)
+    p_gbt = Column(Float)
+    p_mlp = Column(Float)
+    p_logit = Column(Float)
+    p_avg = Column(Float)
+    p_stack = Column(Float)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint('universe', 'base_ymd', 'stk_cd', name='uq_quant_panel'),
+        Index('ix_quant_panel_universe_ymd', 'universe', 'base_ymd'),
+    )
+
+
+class MBS_IN_STK_PROFILE(Base):
+    """종목 프로필 — 여기서 쓰는 칸만 (배치가 적재)."""
+
+    __tablename__ = 'mbs_in_stk_profile'
+
+    stk_cd = Column(String(20), primary_key=True)
+    stk_nm = Column(String(200))
+    sector = Column(String(100))
+    market_cap = Column(DECIMAL(20, 2))
+
+
+class UserQuantStrategy(Base):
+    """전략 — 대상 종목 · 점수(factor | ml | none) · 매크로 조건 · 보유 수 · 리밸런싱."""
+
+    __tablename__ = 'user_quant_strategies'
+
+    strategy_id = Column(String(50), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(50), nullable=True, index=True)
+    name = Column(String(100), nullable=False)
+    description = Column(String(300))
+    universe = Column(String(30), nullable=False)
+    score_kind = Column(String(10), nullable=False, default='factor')
+    model = Column(String(20))
+    top_n = Column(Integer, nullable=False, default=30)
+    rebalance = Column(String(1), nullable=False, default='M')
+    basket_id = Column(String(50), ForeignKey('user_quant_portfolios.portfolio_id'), nullable=True)
+    overlay = Column(Text)
+    sort_seq = Column(Integer, nullable=False, default=0)
+    use_yn = Column(String(1), nullable=False, default='Y')
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    factors = relationship('UserQuantStrategyFactor', cascade='all, delete-orphan',
+                           order_by='UserQuantStrategyFactor.factor_id', lazy='selectin')
+    basket = relationship('UserQuantPortfolio', lazy='selectin', viewonly=True)
+
+
+class UserQuantStrategyFactor(Base):
+    __tablename__ = 'user_quant_strategy_factors'
+
+    strategy_id = Column(String(50), ForeignKey('user_quant_strategies.strategy_id', ondelete='CASCADE'), primary_key=True)
+    factor_id = Column(String(20), primary_key=True)
+    weight = Column(Float, nullable=False, default=1.0)
+
+
+class UserQuantPortfolio(Base):
+    """종목 묶음 — weighting: equal | manual | mcap | invvol, rebalance: N | M | Q | Y."""
+
+    __tablename__ = 'user_quant_portfolios'
+
+    portfolio_id = Column(String(50), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(50), nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    universe = Column(String(30), nullable=False)
+    weighting = Column(String(10), nullable=False, default='equal')
+    cash_pct = Column(Float, nullable=False, default=0.0)
+    rebalance = Column(String(1), nullable=False, default='Q')
+    cost_bps = Column(Float, nullable=False, default=10.0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    items = relationship('UserQuantPortfolioItem', cascade='all, delete-orphan',
+                         order_by='UserQuantPortfolioItem.seq', lazy='selectin')
+
+
+class UserQuantPortfolioItem(Base):
+    __tablename__ = 'user_quant_portfolio_items'
+
+    portfolio_id = Column(String(50), ForeignKey('user_quant_portfolios.portfolio_id', ondelete='CASCADE'), primary_key=True)
+    stk_cd = Column(String(20), primary_key=True)
+    seq = Column(Integer, nullable=False, default=0)
+    weight = Column(Float)
+
+
+class MBS_IN_QUANT_SNAPSHOT(Base):
+    """퀀트 산출물 스냅샷 — 배치(build_quant)가 학습 · 검증 결과를 적재. payload(행 목록) · meta 는 JSON 글.
+    db provider 에도 같은 테이블이 있다 (provider 끼리는 import 하지 않는다)."""
+
+    __tablename__ = 'mbs_in_quant_snapshot'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    universe = Column(String(30), nullable=False, index=True)
+    dataset = Column(String(30), nullable=False)
+    base_ymd = Column(Date, nullable=False)
+    payload = Column(Text, nullable=False)
+    meta = Column(Text)
+
+
+class QuantFactorCatalog(Base):
+    """퀀트 재료 — category: factor (패널 열) · model (패널 p_<key> 열) · macro (패널 '^' 행, sub = rate | price)
+    · benchmark (패널 '^' 행 또는 equal) · universe (패널 universe). 여기서 읽는 칸만."""
+
+    __tablename__ = 'quant_factor_catalog'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    key = Column(String(50), nullable=False)
+    name = Column(String(100), nullable=False)
+    name_ko = Column(String(100))
+    category = Column(String(30), nullable=False)
+    sub = Column(String(50))
+    desc = Column(Text)
+    sort_order = Column(Integer, nullable=False, default=0)
+    use_yn = Column(String(1), nullable=False, default='Y')

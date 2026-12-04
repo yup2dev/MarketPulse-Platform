@@ -1,0 +1,10 @@
+[
+ {"type_code": "table", "name": "표", "renderer": "table", "use_yn": "Y", "sort_seq": 0},
+ {"type_code": "line", "name": "선 차트", "renderer": "line", "use_yn": "Y", "sort_seq": 10},
+ {"type_code": "area", "name": "영역 차트", "renderer": "area", "use_yn": "Y", "sort_seq": 20},
+ {"type_code": "bar", "name": "막대 차트", "renderer": "bar", "use_yn": "Y", "sort_seq": 30},
+ {"type_code": "stackedBar", "name": "누적 막대", "renderer": "stackedBar", "use_yn": "Y", "sort_seq": 40},
+ {"type_code": "pie", "name": "파이", "renderer": "pie", "use_yn": "Y", "sort_seq": 50},
+ {"type_code": "donut", "name": "도넛", "renderer": "donut", "use_yn": "Y", "sort_seq": 60},
+ {"type_code": "kv", "name": "요약 카드", "renderer": "kv", "use_yn": "Y", "sort_seq": 70}
+]

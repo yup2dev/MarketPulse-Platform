@@ -1,0 +1,189 @@
+# MarketPulse Platform — 개발 문서
+
+TET 파이프라인 · `QueryParams`/`Data` 추상화 · provider 레지스트리 위에 선 Mp 데이터 플랫폼이다.
+provider: fred · yahoo · ecos · kosis · krx · kis · quantlib · db · marketpulse 외 (`GET /api/providers`). 계획: `.claude/plans/tet-platform.plan.md`
+
+## 층 — import 방향 (거꾸로는 안 된다, `tests/test_architecture.py` 가 지킨다)
+
+```
+core.common  ←  core.abstract  ←  core.query  ←  app
+                      ↑                          │
+                  providers  ←───────────────────┘
+                      ↑
+                   worker (사용자 PC 의 fetcher.exe — FastAPI 를 모른다)
+```
+
+## 구조
+
+```
+MarketPulsePlatform/
+  core/                      플랫폼 공통 기반 — 특정 소스 · 화면을 모른다. `from MarketPulsePlatform.core import X` (지연 로딩)
+    common/                  errors(code 포함) · warning_ctx · http(json · text) · credentials(require_key) · cache · mp_response
+    abstract/                models(QueryParams · Data) · fetcher(Fetcher · Target) · base_fetchers · result(MetaResult) · provider
+    standard_models/<모델>.py   표준 모델 — 공통 파라미터 · 칸의 약속 (경로를 만들지 않는다, 도메인 폴더 없음)
+    query/                   registry · extract(Server · Local · Db) · caching(CachePolicy) · executor · context(CommandContext) · router(include_routers — 라우터 파일 자동 등록)
+  providers/
+    models/<provider>/                    provider 하나 = 폴더 하나 (__init__.py 에 <p>_provider = Provider(...))
+    process_models/<도메인>/<가공>.py     가공용 Data — 원본 표준 Data 행 + 칸마다 함수
+  app/
+    settings.py              환경 변수는 여기서만 읽는다
+    deps.py                  조립 — 레지스트리 · 캐시 · Extractor · 키 저장소 · 요청 컨텍스트
+    main.py                  오류 응답 하나의 꼴 · 라우터 자동 등록 · 모델 경로 자동 생성
+    api/data.py              게이트웨이 /api/providers · /api/data/{p}/{m}(/schema)
+    auth.py                  비밀번호 해시(scrypt) · 로그인 토큰(JWT HS256)
+    api/auth.py              /api/auth/register · login · me
+    api/widgets.py           /api/widgets/* — 카탈로그 · 유형 · 내 위젯 · 기본 위젯 · 설정
+    db/session.py            DATABASE_URL(데이터 DB, 조회 전용) · APP_DATABASE_URL(사용자 · 위젯) → 세션 공장
+    db/models.py             앱 DB 테이블 — users · widget_types · widgets · widget_prefs
+    widgets/                 위젯 규칙 — 코드값 · 매핑 완성 검사 · 기본 위젯(builtin/*.json) · 호출 게이트
+    realtime/                (Phase 4 자리)
+  worker/                    (Phase 4 자리 — fetcher.exe)
+tests/                       네트워크 · 실제 Redis 없이 돈다
+web/                         화면 (React + Vite) — 이 API 에 맞춘 MarketPulse 프론트. 따로 빌드 · 배포 (web/README.md)
+```
+
+## 조회 파이프라인 — `core/query/executor.py` 한 곳
+
+각 단계(transform_query · extract_data · transform_data)가 무엇을 받고 · 하고 · 내보내는지는 **[docs/TET.md](TET.md)**.
+
+```
+GET /api/<도메인>/<command>?provider=…&…     (app/api 에 선언한 command. 또는 게이트웨이 /api/data/<provider>/<모델>)
+  1 [서버]   make_query       파라미터 검증 · 별칭 정규화                         422 invalid_params
+  2 [서버]   캐시 조회         허용 provider(CACHE_PROVIDERS) · target=server 만   hit 이면 끝 (extra.cache="hit")
+  3 [target] extract          server: 이 서버 · local: 사용자 PC exe · db: 중앙 DB   502 · 503 fetcher_offline · db_unavailable
+  4 [서버]   transform_data   Data 모델로 검증만 (MetaResult 면 extra.metadata 로)       500 processing_error
+  5 [서버]   빈 결과 404 empty_data → 캐시 저장 → MpResponse {id, results, provider, warnings, chart, extra}
+```
+오류 응답은 하나의 꼴: `{"detail": {"code": ..., "message": ..., ...}}` — 화면은 status 가 아니라 `code` 로 분기한다.
+
+## 시작
+
+```powershell
+.venv\Scripts\python -m pip install -e ".[dev]"     # 의존성 설치. 필요하면 ".[dev,krx,quant,backtest]" (provider 는 폴더로 자동 인식)
+copy .env.example .env                              # 키 채우기
+.venv\Scripts\python -m uvicorn MarketPulsePlatform.app.main:app --reload
+# http://127.0.0.1:8000/docs   — 등록된 모델마다 경로와 파라미터 · 선택지가 보인다
+# http://127.0.0.1:8000/api/data/fred/FredSeries?symbol=DGS10
+# http://127.0.0.1:8000/api/data/krx/StockList?asset_class=etf
+.venv\Scripts\python -m pytest
+```
+
+| 환경 변수 | 쓰임 |
+|---|---|
+| `FRED_API_KEY` · `ECOS_API_KEY` · `KOSIS_API_KEY` · `KIS_APPKEY` · `KIS_APPSECRET` · `KIS_ENV` | 운영자 키 (사용자 키가 없을 때) |
+| `REDIS_URL` | 캐시 Redis. 없으면 캐시하지 않는다 |
+| `CACHE_PROVIDERS` | 캐시를 허용할 provider (예: `fred,ecos,kosis`) — 약관상 결과를 사용자끼리 나눠도 되는 것만 |
+| `DATABASE_URL` | db · marketpulse provider 가 읽는 데이터 DB (배치 적재 표). 없으면 그 모델은 503 |
+| `APP_DATABASE_URL` | 앱 DB (users · user_widgets … · user_quant_* · user_backtest_* · 기준 데이터 표). 운영은 `DATABASE_URL` 과 같은 SQLite 파일. 빈 DB 일 때만 테이블을 만든다 (행은 넣지 않는다) |
+| `SECRET_KEY` | 로그인 토큰(HS256) 서명 키. **운영에서는 반드시** |
+| `AUTH_COOKIE_NAME` | 새로 고침 쿠키 이름 (기본 `refresh_token`, 경로 `/api/auth`) |
+| `WIDGET_GATE` · `WIDGET_GATE_LOCAL` | 위젯에 없는 데이터 호출 — `off` · `log`(서버 기본) · `enforce`(local 기본, 404 `api_not_registered`) |
+
+로그인: `POST /api/auth/login` 이 준 `access_token` 을 `Authorization: Bearer <토큰>` 으로 붙인다. 없으면 익명이다. 관리자는 `users.role = 'admin'`.
+
+## 위젯
+
+위젯 정의는 **운영 DB 행**이다 (`user_widgets` + 자식 표, `user_id` NULL = 기본 제공). 코드에 위젯 정의를 두지 않는다.
+
+- `/api/user-widgets` — 코드표 · 데이터 카탈로그(`data_model_*`, 기동할 때 Fetcher 등록 정보로 동기화) · 기본 위젯 · 내 위젯 CRUD · 내 설정
+- `/api/admin/*` — 위젯 유형 · 카탈로그 동기화 · 깨진 위젯 점검 · 캐시 비우기 (관리자)
+- **게이트** — 기본 위젯 + 내 위젯 행의 endpoint 가 가리키는 (provider, model) 만 부를 수 있다 (`{provider}` 자리는 그 모델을 등록한 모든 provider)
+- 게이트웨이 `/api/data/{p}/{m}` 는 위젯이 늘 붙이는 파라미터를 너그럽게 받는다 — `period=1y` → 날짜, 모르는 파라미터는 빼서 `extra.ignored_params`, 날짜 행은 최신이 위로 (`app/services/gateway.py`)
+
+## marketpulse provider — 이 서버가 계산하는 값
+
+읽기는 provider 모델, 쓰기는 일반 경로다.
+
+| 모델 (`/api/data/marketpulse/<모델>`) | 쓰임 |
+|---|---|
+| `BacktestResult` · `BacktestCompare` | 적재된 월별 패널로 전략 · 포트폴리오 백테스트 (로그인) |
+| `QuantDataset` · `QuantRanking` | 퀀트 대시보드 — 적재된 산출물 · 전략 기준 합성 · 기준월 순위 (로그인) |
+| `ServerSummary` · `ServerSystem` · `ServerTraffic` · `ServerEndpoints` · `ServerRequests` | 운영 모니터링 (관리자 전용 — `Fetcher.admin_only`) |
+
+쓰기: `/api/strategies` · `/api/quant-portfolios` (전략 · 종목 묶음), `/api/backtest/items` · `/runs` (백테스트 랩 저장소).
+백테스트 엔진은 numpy · pandas 를 계산할 때 import 한다 (`pip install .[backtest]`).
+
+## 기준 데이터 — 코드가 아니라 DB 행
+
+선택지 · 표시 이름 · 목록은 코드에 두지 않는다. 운영 서버 DB 에 **직접 적재**하고(SQL · 관리 화면), 고치거나 끌 때도 행을 고친다.
+마이그레이션 · 시드 코드는 두지 않는다 — 빈 DB 에는 표만 생긴다.
+
+| 표 | 내용 | 쓰는 곳 |
+|---|---|---|
+| `common_codes` | 위젯 코드표(`RENDERER` · `BIND_TYPE` · `FIELD_ROLE` · `FIELD_FORMAT` · `SPEC_*` · `CELL_TYPE` · `TRANSFORM` · `TAB_FILTER`) · 화면 변수(`SCREEN_VAR`) · 키 칸 이름(`CREDENTIAL_FIELD`) | `/api/user-widgets/codes` · 위젯 검증 · `/api/providers` |
+| `data_sources` | provider 표시 이름 · 설명 · 묶음(`grp`) · 키 안내 · 호출 한도 · 데이터 범위. 동기화는 새 provider 행만 만들고 표시 정보는 덮지 않는다 | `/api/providers` · 위젯 출처 표기 |
+| `menu_management` | 화면(1단계, `menu_path` = 주소) · 탭(2단계, `?tab=`) · 관리자 화면(`user_type_cd='admin'`) | 헤더 메뉴 · 라우팅 · 화면 이름 · 탭 목록 |
+| `quant_factor_catalog` | 팩터 · 모델 · 매크로 지표 · 벤치마크 · 유니버스 (첫 행이 기본값) | 전략 · 포트폴리오 · 백테스트 선택지와 검증 |
+| `user_quant_strategies` (`builtin='Y'`) | 기본 제공 전략 (첫 행이 기본 전략) | 퀀트 · 백테스트 |
+| `user_widgets` 계열 (`user_id` NULL) | 기본 제공 위젯 | 위젯 메뉴 · 게이트 |
+
+테스트는 같은 행을 `tests/fixtures/reference/*.json` 에서 넣는다 (`reference` 픽스처).
+
+## provider 추가
+
+구조 기준은 ECOS (`providers/models/ecos/`) — 자세한 규칙 · 템플릿은 `.claude/skills/mp-provider/SKILL.md`. 폴더 바로 아래는 `__init__.py`(등록) + 모델 파일(클래스만), 함수는 전부 `utils/helpers.py`.
+
+1. **표준 모델** — `core/standard_models/<모델>.py` 에 `<모델>QueryParams` · `<모델>Data` (어느 provider 든 공통으로 주는 칸만). 경로는 만들지 않는다. 이미 있으면 재사용 — 같은 표준을 상속한 provider 경로들은 표준 칸을 똑같이 준다.
+2. **fetcher** — `providers/models/<p>/<모델>.py` 에 `<P><모델>QueryParams` · `<P><모델>Data` · `<P><모델>Fetcher`. TET 세 단계를 fetcher 마다 직접 `@staticmethod` 로 쓴다 (`tests/test_conventions.py` 가 지킨다):
+
+   ```python
+   class FredSeriesQueryParams(SeriesQueryParams):
+       __alias_dict__ = {"symbol": "series_id"}                         # 표준 이름 → 소스 파라미터 이름
+       __json_schema_extra__ = {"frequency": {"choices": ["d", "m"]}}   # 화면 힌트 (/schema · /docs)
+
+   class FredSeriesData(SeriesData):
+       __alias_dict__ = {"date": "obs_date"}                            # 표준 이름 → 소스 키
+
+   class FredSeriesFetcher(ApiFetcher[FredSeriesQueryParams, list[FredSeriesData]]):
+       @staticmethod
+       def transform_query(params: dict[str, Any]) -> FredSeriesQueryParams: ...
+       @staticmethod
+       async def aextract_data(query, credentials, **kwargs) -> list[dict]: ...   # 또는 동기 extract_data — 가공은 여기서 끝낸다
+       @staticmethod
+       def transform_data(query, data, **kwargs) -> list[FredSeriesData]:
+           return [FredSeriesData.model_validate(d) for d in data]           # 검증만 — 꼴은 이것 하나
+   ```
+
+   받아 오기는 `extract_data`(동기 — `http.make_json_request` · requests · pykrx · DB)와 `aextract_data`(비동기 — `http.amake_json_request`) 중 하나 또는 둘 다 쓴다. 부르는 쪽이 방식을 고르고, 그 방식이 없으면 다른 쪽을 감싸 돌린다:
+
+   | 부르는 곳 | API | 먼저 쓰는 것 |
+   |---|---|---|
+   | 웹 요청 | `await executor.execute(...)` · `await Fetcher.fetch_data(...)` | `aextract_data` (없으면 `extract_data` 를 워커 스레드에서) |
+   | 배치 · 스크립트 · 노트북 · exe | `executor.execute_sync(...)` · `Fetcher.fetch_data_sync(...)` | `extract_data` (없으면 `aextract_data` 를 이벤트 루프 하나 띄워서) |
+
+   둘 다 쓰면 같은 결과를 내야 한다 (FRED 가 예시 — 요청 파라미터는 함수 하나로 같이 쓴다).
+
+   여러 fetcher 가 같이 쓰는 처리는 베이스 클래스가 아니라 `utils/` 의 함수로 둔다 (예: kosis `fetch_table` · `indicator_rows`). 베이스는 받아 오기가 어디서 도는지만 정한다:
+
+   | 베이스 | target | 쓰는 곳 |
+   |---|---|---|
+   | `ApiFetcher` | server | HTTP API — `build_url` 또는 `aextract_data` (HTTP 는 `core.common.http` 로만) |
+   | `LibraryFetcher` | server | 파이썬 라이브러리 (pykrx …) — import 는 extract 안에서 |
+   | `ComputeFetcher` | server | 서버 계산 (QuantLib …) |
+   | `LocalFetcher` | local | 서버에서 막히는 소스 (yahoo) — extract 는 exe 에서, 반환값은 JSON |
+   | `DbFetcher` | db | 배치 적재 테이블 — 동기 `extract_data(…, db=세션)` |
+
+   키는 `require_key(credentials, "<p>")` 로 꺼낸다. 표 전체 정보는 extract 가 `{"rows", "metadata"}` 로 내고 transform_data 가 `MetaResult` 로 감싼다.
+3. **등록** — `providers/models/<p>/__init__.py` 에 `<p>_provider = Provider(name="<p>", ...)` 하나. 끝 — `Registry.from_package` 가 폴더를 찾는다 (pyproject · 목록 수정 없음, 폴더 이름 = provider 이름).
+4. **테스트** — `core.common.http.amake_json_request` 를 가짜로 바꿔 녹화한 응답으로 (`tests/test_providers_kr.py` 참고).
+
+import 규칙: 표준 모델은 모듈 경로로 직접 (`…core.standard_models.stock_quote import QuoteData`). 시계열은 표준 모델 하나(`series` — fred · ecos · kosis)를 같이 구현한다: `class EcosSeriesQueryParams(SeriesQueryParams)`, symbol 표기는 provider 마다 (`DGS10` · `722Y001/0101000` · `101/DT_1J22003/T/0`).
+
+**가공은 세 곳 중 하나에 둔다** ([docs/TET.md](TET.md) 6장):
+
+| 어디 | 무엇 |
+|---|---|
+| fetcher 의 extract | 간단한 가공 — 응답 꺼내기 · 합치기 · 정렬 · 거르기 · 기본값 · 그 소스만의 계산 |
+| 가공용 Data `providers/process_models/<도메인>/<모델>.py` | 로직을 태우는 가공 — `__source__` (원본 표준 Data) + `__calc_dict__ = {"칸": 함수}`. 경로는 원본을 주는 provider 마다 저절로 생기고(`/api/data/yahoo/PricePerformance`), 원본이 local 이어도 가공은 서버에서 |
+
+## 경로 — 저절로 생긴다 (손으로 선언하지 않는다)
+
+```
+providers/models/fred/__init__.py     fetcher_dict={"FredSeries": FredSeriesFetcher, …}   →  GET /api/data/fred/FredSeries
+providers/models/ecos/__init__.py     fetcher_dict={"EcosSeries": EcosSeriesFetcher}       →  GET /api/data/ecos/EcosSeries
+providers/process_models/stock/price_performance.py  PricePerformanceData               →  GET /api/data/yahoo/PricePerformance (원본을 주는 provider 마다)
+```
+
+- 모델 이름은 `fetcher_dict` 에 등록한 이름 그대로다. 표준 이름(`Series`)으로 묶은 경로는 없다.
+- 앱이 뜰 때 Registry 를 훑어 경로마다 그 모델의 파라미터 · 선택지를 `/docs` 에 싣는다 (`app/api/data.py`). 새 모델은 등록하면 끝이다.
+- 데이터가 아닌 API(로그인 · 메뉴 · 위젯 설정 · 저장소)는 `app/api/` 에 `router = APIRouter(...)` 파일을 두면 붙는다 (`include_routers`).

@@ -1,0 +1,23 @@
+[
+ {"category": "factor", "key": "mom_12_1", "name": "모멘텀 12-1", "sub": null, "desc": "12개월 수익률 · 최근 1개월 제외", "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 10, "use_yn": "Y"},
+ {"category": "factor", "key": "mom_6_1", "name": "모멘텀 6-1", "sub": null, "desc": "6개월 수익률 · 최근 1개월 제외", "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 20, "use_yn": "Y"},
+ {"category": "factor", "key": "rev_1m", "name": "단기 반전", "sub": null, "desc": "최근 1개월 수익률의 반대", "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 30, "use_yn": "Y"},
+ {"category": "factor", "key": "lowvol", "name": "저변동성", "sub": null, "desc": "60일 실현 변동성 역순", "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 40, "use_yn": "Y"},
+ {"category": "factor", "key": "high52", "name": "52주 고가 근접", "sub": null, "desc": "현재가 ÷ 52주 최고가", "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 50, "use_yn": "Y"},
+ {"category": "factor", "key": "trend", "name": "추세", "sub": null, "desc": "현재가 ÷ 200일 이동평균", "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 60, "use_yn": "Y"},
+ {"category": "model", "key": "stack", "name": "ML 융합 · 스태킹", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 70, "use_yn": "Y"},
+ {"category": "model", "key": "avg", "name": "ML 융합 · 단순 평균", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 80, "use_yn": "Y"},
+ {"category": "model", "key": "gbt", "name": "그래디언트 부스팅", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 90, "use_yn": "Y"},
+ {"category": "model", "key": "mlp", "name": "MLP", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 100, "use_yn": "Y"},
+ {"category": "model", "key": "logit", "name": "로지스틱 회귀", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 110, "use_yn": "Y"},
+ {"category": "macro", "key": "^TNX", "name": "미국 10년물 금리", "sub": "rate", "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 120, "use_yn": "Y"},
+ {"category": "macro", "key": "^IRX", "name": "미국 3개월물 금리", "sub": "rate", "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 130, "use_yn": "Y"},
+ {"category": "macro", "key": "^DXY", "name": "달러 지수", "sub": "price", "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 140, "use_yn": "Y"},
+ {"category": "macro", "key": "^HG", "name": "구리 선물", "sub": "price", "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 150, "use_yn": "Y"},
+ {"category": "macro", "key": "^VIX", "name": "VIX 변동성", "sub": "rate", "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 160, "use_yn": "Y"},
+ {"category": "macro", "key": "^SOX", "name": "필라델피아 반도체 지수", "sub": "price", "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 170, "use_yn": "Y"},
+ {"category": "benchmark", "key": "^GSPC", "name": "S&P 500", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 180, "use_yn": "Y"},
+ {"category": "benchmark", "key": "equal", "name": "동일 비중", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 190, "use_yn": "Y"},
+ {"category": "benchmark", "key": "^SOX", "name": "필라델피아 반도체", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 200, "use_yn": "Y"},
+ {"category": "universe", "key": "sp500", "name": "S&P 500", "sub": null, "desc": null, "params": "{}", "availability": "panel", "backends": "[]", "sort_order": 210, "use_yn": "Y"}
+]

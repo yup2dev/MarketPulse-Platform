@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pythonproject"
+version = "1.0.0"
+description = "데이터 조회 플랫폼 — core(common · abstract · query) + provider + API"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "fastapi>=0.110",
+    "aiohttp>=3.9",
+    "uvicorn>=0.29",
+    "sqlalchemy>=2",                       # 앱 DB — 사용자 · 위젯 (APP_DATABASE_URL)
+    "pyjwt>=2.8",                          # 로그인 토큰 (HS256)
+]
+
+[project.optional-dependencies]
+cache = ["redis>=5"]                       # 서버 캐시 (REDIS_URL)
+db = []                                    # db provider (DATABASE_URL) — SQLAlchemy 는 이제 기본 의존성
+krx = ["pandas>=2", "lxml>=5", "pykrx>=1.0"]   # krx 종목 목록(KIND 표) · 국고채(pykrx)
+quant = ["QuantLib>=1.30"]                 # quantlib 옵션 가격
+backtest = ["numpy>=1.26", "pandas>=2"]    # marketpulse 백테스트 엔진 (계산할 때 import)
+local = ["yfinance>=0.2.40"]               # fetcher.exe 전용 — 서버에는 설치하지 않는다
+dev = ["pytest>=8", "httpx>=0.27", "redis>=5", "fakeredis>=2", "sqlalchemy>=2", "numpy>=1.26", "pandas>=2"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["MarketPulsePlatform*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

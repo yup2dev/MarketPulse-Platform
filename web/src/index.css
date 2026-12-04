@@ -1,0 +1,459 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Design System CSS Variables ─────────────────────────────────────────── */
+:root,
+html.dark {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --color-bg-primary:    #0a0e14;
+  --color-bg-secondary:  #111827;
+  --color-bg-tertiary:   #1f2937;
+  --color-bg-widget:     #0d0d12;
+  --color-border:        #374151;
+  --color-border-subtle: #1f2937;
+  --color-text-primary:  #f9fafb;
+  --color-text-secondary:#9ca3af;
+  --color-text-muted:    #6b7280;
+  --color-accent:        #06b6d4;
+  --color-positive:      #22c55e;
+  --color-negative:      #ef4444;
+  --color-header-bg:     #0d0d0d;
+
+  /* 로고 (common/brand/BrandLogo) — 잉크 한 색 + 시그널 한 색 */
+  --mp-brand-ink:    #F2F2F0;
+  --mp-brand-signal: #06B6D4;
+
+  /* 리디자인 시안 토큰 — WidgetCard 와 홈 위젯이 쓴다 */
+  --mp-panel:     #121214;
+  --mp-raised:    #1E1E22;
+  --mp-chip-on:   #2A2A2F;
+  --mp-tile:      #151517;
+  --mp-tile-line: #26262B;
+  --mp-row-hover: #17181D;
+  --mp-tag:       #1C1C20;
+  --mp-tag-text:  #B4B4BB;
+  --mp-text:      #E8E8EA;
+  --mp-text-2:    #C9C9CF;
+  --mp-muted:     #8E8E96;
+  --mp-faint:     #6E6E76;
+  --mp-grip:      #55555C;
+  --mp-live:      #3FC27A;
+  --mp-accent:    #3182F6;
+  /* mp-widgets 차트 색 (mp-widgets/Plot.jsx 가 읽는다) — 등락 색은 국내 관례가 기본 */
+  --mpc-up:       #F04452;
+  --mpc-down:     #3182F6;
+  --mpc-flat:     #9C9CA3;
+  --mpc-grid:     #18181B;
+  --mpc-axis:     #1E1E22;
+  --mpc-text:     #E8E8EA;
+  --mpc-muted:    #6E6E76;
+  --mpc-neutral:  #232327;
+  --mpc-on-tile:  #FFFFFF;
+  --mpc-surface:  #19191C;
+  --mpc-line:     #2A2A2F;
+}
+
+/* 등락 색 관례 — US (상승 초록 / 하락 빨강). <html data-updown="us"> */
+html[data-updown="us"] {
+  --mpc-up:   #1DB37A;
+  --mpc-down: #F04452;
+}
+
+/* Light mode overrides */
+html.light {
+  --mp-brand-ink:    #0E0F12;
+  --mp-brand-signal: #0891B2;
+  --color-bg-primary:    #f5f7fa;
+  --color-bg-secondary:  #ffffff;
+  --color-bg-tertiary:   #f1f5f9;
+  --color-bg-widget:     #ffffff;
+  --color-border:        #e2e8f0;
+  --color-border-subtle: #e2e8f0;
+  --color-text-primary:  #0f172a;
+  --color-text-secondary:#475569;
+  --color-text-muted:    #94a3b8;
+  --color-accent:        #0891b2;
+  --color-positive:      #16a34a;
+  --color-negative:      #dc2626;
+  --color-header-bg:     #ffffff;
+
+  --mp-panel:     #FFFFFF;
+  --mp-raised:    #F1F3F5;
+  --mp-chip-on:   #E5E8EB;
+  --mp-tile:      #F7F8FA;
+  --mp-tile-line: #E5E8EB;
+  --mp-row-hover: #F4F5F7;
+  --mp-tag:       #F2F4F6;
+  --mp-tag-text:  #4E5968;
+  --mp-text:      #191F28;
+  --mp-text-2:    #333D4B;
+  --mp-muted:     #6B7684;
+  --mp-faint:     #8B95A1;
+  --mp-grip:      #B0B8C1;
+  --mp-live:      #12A150;
+  --mpc-flat:     #6B7684;
+  --mpc-grid:     #EEF0F2;
+  --mpc-axis:     #E5E8EB;
+  --mpc-text:     #191F28;
+  --mpc-muted:    #8B95A1;
+  --mpc-neutral:  #E5E8EB;
+  --mpc-on-tile:  #191F28;   /* 흰 바탕에서는 타일 색이 옅어진다 → 어두운 글자 */
+  --mpc-surface:  #FFFFFF;
+  --mpc-line:     #E5E8EB;
+}
+
+@layer base {
+  body {
+    @apply m-0;
+    font-family: var(--font-sans);
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* ── Theme-aware utility classes ──────────────────────────────────────────── */
+.widget-surface  { background-color: var(--color-bg-widget); }
+.widget-border   { border-color: var(--color-border); }
+.widget-content  { background-color: var(--color-bg-widget); color: var(--color-text-primary); }
+.surface-primary { background-color: var(--color-bg-primary); }
+.surface-secondary { background-color: var(--color-bg-secondary); }
+.text-themed-primary   { color: var(--color-text-primary); }
+.text-themed-secondary { color: var(--color-text-secondary); }
+.text-themed-muted     { color: var(--color-text-muted); }
+.border-themed { border-color: var(--color-border); }
+
+/* ── Light mode overrides (flat selectors — CSS nesting 미지원 환경 대응) ─── */
+
+/* 하드코딩 hex 배경 → 테마 서페이스.
+   IMPORTANT: 클래스 셀렉터(.bg-\[\#hex\])는 그룹 안에 잘못 이스케이프된 변형
+   (.bg-\[#hex\] — 대괄호 안 bare '#')이 하나라도 섞이면 CSS 규칙 파싱이 실패해
+   PostCSS가 규칙 '전체'를 폐기한다(→ 라이트에서 hex 배경이 다크로 남음).
+   [class~="bg-[#hex]"] 속성 셀렉터는 이스케이프가 필요 없어 이 문제를 회피한다.
+   (다크 hex → 라이트 서페이스 계층: 기본표면 / 오목한 내부 / 떠있는 카드) */
+
+/* 위젯 기본 표면 (흰색) */
+html.light [class~="bg-[#0d0d12]"],
+html.light [class~="bg-[#0d0d0d]"],
+html.light [class~="bg-[#0a0e14]"],
+html.light [class~="bg-[#08080d]"],
+html.light [class~="bg-[#0d1117]"],
+html.light [class~="bg-[#111827]"] {
+  background-color: var(--color-bg-widget) !important;
+}
+
+/* 오목한 내부(리스트 행·입력칸·인셋) → 옅은 회색으로 위젯 위에서 구분 */
+html.light [class~="bg-[#0a0a0f]"] {
+  background-color: var(--color-bg-primary) !important;
+}
+
+/* 떠 있는 카드·패널 → 옅은 틴트로 위젯 위에서 대비 확보 (평탄화 방지) */
+html.light [class~="bg-[#111118]"],
+html.light [class~="bg-[#12121a]"],
+html.light [class~="bg-[#1a1a2e]"],
+html.light [class~="bg-[#161b22]"] {
+  background-color: var(--color-bg-tertiary) !important;
+}
+
+/* 드롭다운 / 팝오버 (그림자로 부양감) */
+html.light [class~="bg-[#1a1a1f]"] {
+  background-color: var(--color-bg-secondary) !important;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+}
+
+/* 배경색 — Tailwind gray */
+html.light .bg-gray-950 { background-color: var(--color-bg-primary)    !important; }
+html.light .bg-gray-900 { background-color: var(--color-bg-secondary)  !important; }
+html.light .bg-gray-800 { background-color: var(--color-bg-tertiary)   !important; }
+html.light .bg-gray-700 { background-color: #d1d5db                    !important; }
+html.light .bg-gray-800\/50 { background-color: rgba(241,245,249,0.7)  !important; }
+html.light .bg-gray-900\/50 { background-color: rgba(255,255,255,0.7)  !important; }
+
+/* 텍스트 */
+html.light .text-white   { color: var(--color-text-primary)   !important; }
+html.light .text-gray-100,
+html.light .text-gray-200,
+html.light .text-gray-300 { color: var(--color-text-secondary) !important; }
+html.light .text-gray-400  { color: var(--color-text-secondary) !important; }
+html.light .text-gray-500  { color: var(--color-text-muted)     !important; }
+html.light .text-gray-600  { color: #64748b                     !important; }
+
+/* DashboardPage 서브헤더 등 text-gray-200 직접 사용 케이스 */
+html.light .text-gray-200  { color: var(--color-text-primary)   !important; }
+
+/* 테두리 */
+html.light .border-gray-800 { border-color: var(--color-border) !important; }
+html.light .border-gray-700 { border-color: var(--color-border) !important; }
+html.light .border-gray-600 { border-color: #cbd5e1             !important; }
+
+/* 배경색 — gray 투명도 변형 (위젯 내부 패널/칩 등) */
+html.light .bg-gray-800\/80,
+html.light .bg-gray-800\/60,
+html.light .bg-gray-800\/40,
+html.light .bg-gray-800\/30,
+html.light .bg-gray-800\/20 { background-color: rgba(241,245,249,0.7) !important; }
+html.light .bg-gray-900\/50,
+html.light .bg-gray-900\/40 { background-color: rgba(255,255,255,0.8) !important; }
+html.light .bg-gray-700\/50 { background-color: #e2e8f0                !important; }
+html.light .bg-gray-600     { background-color: #cbd5e1                !important; }
+html.light .bg-gray-500\/15 { background-color: rgba(148,163,184,0.15) !important; }
+
+/* 테두리 — gray 투명도 변형 */
+html.light .border-gray-800\/60,
+html.light .border-gray-800\/50,
+html.light .border-gray-800\/40,
+html.light .border-gray-800\/30,
+html.light .border-gray-700\/60,
+html.light .border-gray-700\/50 { border-color: var(--color-border) !important; }
+html.light .border-gray-500,
+html.light .border-gray-500\/30 { border-color: #cbd5e1 !important; }
+
+/* 호버 */
+html.light .hover\:bg-gray-800:hover { background-color: var(--color-bg-tertiary) !important; }
+html.light .hover\:bg-gray-700:hover { background-color: #e2e8f0                  !important; }
+
+/* 입력창 */
+html.light input[type="text"],
+html.light input[type="search"],
+html.light input[type="number"] {
+  color: var(--color-text-primary) !important;
+  background-color: var(--color-bg-tertiary) !important;
+}
+html.light ::placeholder { color: var(--color-text-muted) !important; }
+/* 로그인 · 회원가입은 다크 고정 (시안 Login.dc.html) — 라이트 테마의 입력창 덮어쓰기를 받지 않는다 */
+html.light .mp-auth input {
+  color: #F2F2F0 !important;
+  background-color: #111113 !important;
+}
+html.light .mp-auth ::placeholder { color: #6E7078 !important; }
+
+/* 그리드 */
+html.light .react-grid-layout { background-color: var(--color-bg-primary); }
+
+/* ── 라이트 오버라이드 보강 (컴포넌트 색 클래스 audit 기반 — 전환 누락분) ──────── */
+
+/* 어두운 그레이 텍스트(라이트 디자인 잔재) → 테마 텍스트로 전환 */
+html.light .text-gray-700 { color: var(--color-text-secondary) !important; }
+html.light .text-gray-800,
+html.light .text-gray-900 { color: var(--color-text-primary)   !important; }
+
+/* 라이트 톤 보더(다크 잔재) → 테마 보더로 통일 */
+html.light .border-gray-200,
+html.light .border-gray-300 { border-color: var(--color-border) !important; }
+html.light .border-gray-700\/80 { border-color: var(--color-border) !important; }
+
+/* 불투명/짙은 색조 패널 (-900 계열) → 라이트에선 같은 색의 옅은 틴트로 전환.
+   반투명이라 부모색이 비쳐 탁해 보이던 패널을 깔끔한 틴트로 정리한다. */
+html.light .bg-cyan-900\/30,  html.light .bg-cyan-900\/40,
+html.light .bg-cyan-900\/50,  html.light .bg-cyan-900\/60,
+html.light .bg-cyan-900\/20,  html.light .bg-cyan-900,
+html.light .bg-cyan-600\/20 { background-color: rgba(6,182,212,0.12)  !important; }
+
+html.light .bg-blue-900\/40,  html.light .bg-blue-900\/30,
+html.light .bg-blue-900\/50,  html.light .bg-blue-900 { background-color: rgba(59,130,246,0.12) !important; }
+
+html.light .bg-purple-900\/40, html.light .bg-purple-900\/30,
+html.light .bg-purple-900\/50, html.light .bg-purple-900,
+html.light .bg-indigo-900\/40, html.light .bg-violet-900\/40 { background-color: rgba(139,92,246,0.12) !important; }
+
+html.light .bg-orange-900\/40, html.light .bg-orange-900\/30,
+html.light .bg-orange-900\/50, html.light .bg-orange-900 { background-color: rgba(249,115,22,0.12) !important; }
+
+html.light .bg-yellow-900\/40, html.light .bg-yellow-900\/50,
+html.light .bg-yellow-900\/30, html.light .bg-yellow-900,
+html.light .bg-amber-900\/40,  html.light .bg-amber-900\/50,
+html.light .bg-amber-900\/30,  html.light .bg-amber-900\/20,
+html.light .bg-amber-800\/60,  html.light .bg-amber-800\/40 { background-color: rgba(245,158,11,0.14) !important; }
+html.light .hover\:bg-amber-800\/60:hover { background-color: rgba(245,158,11,0.22) !important; }
+
+html.light .bg-red-900\/40,    html.light .bg-red-900\/50,
+html.light .bg-red-900\/30,    html.light .bg-red-900\/20,   html.light .bg-red-900,
+html.light .bg-rose-900\/40 { background-color: rgba(239,68,68,0.10) !important; }
+
+html.light .bg-green-900\/40,  html.light .bg-green-900\/50,
+html.light .bg-green-900\/30,  html.light .bg-green-900,
+html.light .bg-emerald-900\/40, html.light .bg-teal-900\/40 { background-color: rgba(34,197,94,0.14) !important; }
+
+/* 색조 accent 텍스트(밝은 300/400) → 라이트에선 진한 동색.
+   흰 배경 대비 확보 + 위 색조 배지(bg 옅은 틴트)에서 텍스트 가독성 유지. */
+html.light .text-cyan-400,    html.light .text-cyan-300    { color: #0891b2 !important; }
+html.light .text-blue-400,    html.light .text-blue-300    { color: #2563eb !important; }
+html.light .text-purple-400,  html.light .text-purple-300  { color: #9333ea !important; }
+html.light .text-green-400,   html.light .text-green-300   { color: #16a34a !important; }
+html.light .text-red-400,     html.light .text-red-300     { color: #dc2626 !important; }
+html.light .text-yellow-400,  html.light .text-yellow-300  { color: #ca8a04 !important; }
+html.light .text-amber-400,   html.light .text-amber-300   { color: #d97706 !important; }
+html.light .text-orange-400,  html.light .text-orange-300  { color: #ea580c !important; }
+html.light .text-pink-400,    html.light .text-pink-300    { color: #db2777 !important; }
+html.light .text-emerald-400, html.light .text-emerald-300 { color: #059669 !important; }
+html.light .text-teal-400,    html.light .text-teal-300    { color: #0d9488 !important; }
+html.light .text-indigo-400,  html.light .text-indigo-300  { color: #4f46e5 !important; }
+html.light .text-violet-400,  html.light .text-violet-300  { color: #7c3aed !important; }
+html.light .text-lime-400 { color: #65a30d !important; }
+/* 어두운 배경 전제의 밝은 색조 텍스트(100/200) → 라이트 틴트 배지 위에서 읽히도록 진한 동색 */
+html.light .text-amber-100,   html.light .text-amber-200   { color: #b45309 !important; }
+
+/* 색조 배지 보더(짙은 700/800) → 라이트에선 옅은 동색 보더 */
+html.light .border-cyan-700,   html.light .border-cyan-800\/50,
+html.light .border-cyan-800\/40, html.light .border-cyan-700\/50,
+html.light .border-cyan-600\/60 { border-color: rgba(8,145,178,0.35)  !important; }
+html.light .border-blue-700,   html.light .border-blue-800,   html.light .border-blue-800\/50 { border-color: rgba(37,99,235,0.35)  !important; }
+html.light .border-purple-700, html.light .border-purple-800, html.light .border-purple-800\/50 { border-color: rgba(147,51,234,0.35) !important; }
+html.light .border-orange-700  { border-color: rgba(234,88,12,0.35)  !important; }
+html.light .border-green-800   { border-color: rgba(22,163,74,0.35)  !important; }
+html.light .border-red-800,    html.light .border-red-700,    html.light .border-red-800\/40 { border-color: rgba(220,38,38,0.35)  !important; }
+html.light .border-yellow-800, html.light .border-yellow-700  { border-color: rgba(202,138,4,0.35)  !important; }
+html.light .border-amber-800,  html.light .border-amber-800\/40, html.light .border-amber-700\/50 { border-color: rgba(217,119,6,0.35)  !important; }
+
+/* ── Split pane 구분선 (양쪽 테마에서 뚜렷하게 보이도록) ─────────────────────── */
+.split-resize-handle {
+  background-color: #4b5563;            /* dark: gray-600 */
+  transition: background-color 120ms ease;
+}
+html.light .split-resize-handle {
+  background-color: #94a3b8;            /* light: slate-400 */
+}
+.split-resize-handle:hover { background-color: var(--color-accent) !important; }
+/* 중앙 그립 표시 */
+.split-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: rgba(255, 255, 255, 0.55);
+  border-radius: 9999px;
+}
+.split-resize-handle.is-horizontal::after { width: 2px; height: 24px; }
+.split-resize-handle.is-vertical::after   { width: 24px; height: 2px; }
+html.light .split-resize-handle::after { background-color: rgba(255, 255, 255, 0.85); }
+
+/* React Grid Layout Styles */
+.react-grid-layout {
+  position: relative;
+  transition: height 200ms ease;
+}
+
+.react-grid-item {
+  transition: all 200ms ease;
+  transition-property: left, top, width, height;
+}
+
+.react-grid-item img {
+  pointer-events: none;
+  user-select: none;
+}
+
+.react-grid-item > .react-resizable-handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+}
+
+.react-grid-item > .react-resizable-handle::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-right: 2px solid rgba(139, 148, 158, 0.4);
+  border-bottom: 2px solid rgba(139, 148, 158, 0.4);
+}
+
+.react-resizable-hide > .react-resizable-handle {
+  display: none;
+}
+
+.react-grid-item.resizing {
+  transition: none;
+  z-index: 100;
+  will-change: width, height;
+}
+
+/* 머리줄의 드롭다운·팝오버가 열린 위젯은 옆·아래 위젯보다 위에 그린다 */
+.react-grid-item:has([aria-expanded="true"]) {
+  z-index: 30;
+}
+
+.react-grid-item.static {
+  background: transparent;
+}
+
+.react-grid-item.react-draggable-dragging {
+  transition: none;
+  z-index: 100;
+  will-change: transform;
+}
+
+.react-grid-placeholder {
+  background: rgba(0, 217, 255, 0.2);
+  opacity: 0.5;
+  transition-duration: 100ms;
+  z-index: 2;
+  border-radius: 8px;
+  border: 2px dashed #00d9ff;
+}
+
+/* Drag Handle */
+.drag-handle {
+  cursor: move;
+  cursor: grab;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Scrollbar Styles - Dark Theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0e14;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #252b3b;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2d3548;
+}
+
+/* Scrollbar Styles - Light Theme */
+.light ::-webkit-scrollbar-track {
+  background: #f5f7fa;
+}
+
+.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.light ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Custom scrollbar for specific elements */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #3d4556;
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #4a5164;
+}
