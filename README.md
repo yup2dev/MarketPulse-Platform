@@ -93,7 +93,7 @@ flowchart TB
     end
 
     subgraph PC["사용자 PC"]
-        F["Fetcher exe<br/>(준비 중)"]
+        F["Fetcher exe<br/>(내 PC)"]
     end
 
     B["배치<br/>(별도 저장소)"]
@@ -117,7 +117,7 @@ flowchart TB
 |---|---|---|
 | **1. 데이터 소스 추가 = 등록 한 줄** | 라우터를 고치지 않아도 API 와 `/docs` 에 바로 뜹니다 | `providers/models/<p>/` 폴더 + `fetcher_dict={"FredSeries": …}` → `/api/data/fred/FredSeries` 자동 생성. 가공 모델(`process_models`)도 원본을 주는 provider 마다 자동 |
 | **2. 등록 이름이 곧 경로** | 표준 이름으로 여러 provider 를 묶은 가짜 경로가 없습니다 | `FredSeries` · `EcosSeries` · `KosisSeries` 는 각자의 경로. 같은 표준 모델을 상속하므로 칸은 같습니다 |
-| **3. 막히는 조회는 사용자 PC 가** | 서버 IP 에서 막히는 Yahoo 는 사용자 PC 의 Fetcher 가 받아 옵니다 | `target="local"` fetcher 만 위임하고 결과는 서버가 다시 검증. Fetcher exe 는 준비 중이며, 없으면 `503 fetcher_offline` |
+| **3. 막히는 조회는 사용자 PC 가** | 서버 IP 에서 막히는 Yahoo 는 사용자 PC 의 Fetcher 가 받아 옵니다 | `target="local"` fetcher 만 위임하고 결과는 서버가 다시 검증. Fetcher exe 는 [Releases](https://github.com/yup2dev/MarketPulse-Platform/releases/latest), 꺼져 있으면 `503 fetcher_offline` |
 | **4. 사용자 키는 서버에 두지 않습니다** | 매매까지 되는 키(KIS 등)를 서버 DB 에 저장하지 않습니다 | 서버는 운영자 키(환경 변수)만 씁니다. 키가 없으면 `424 missing_key` → 위젯이 안내 |
 | **5. 위젯에 등록된 데이터만** | API 는 자동으로 생기지만 아무 조회나 열려 있지 않습니다 | 기본 위젯 · 내 위젯 행의 endpoint 가 가리키는 (provider, 모델)만 — 아니면 `404 api_not_registered` (`WIDGET_GATE` · `WIDGET_GATE_LOCAL`) |
 | **6. 선택지는 코드가 아니라 DB 행** | 메뉴 · 화면 · 탭, 위젯 코드표, provider 표시 정보, 퀀트 팩터 · 유니버스가 전부 DB 행입니다 | `menu_management` · `common_codes` · `data_sources` · `quant_factor_catalog` — 서버에 직접 적재하고 행을 고쳐 바꿉니다 |
@@ -220,7 +220,7 @@ MarketPulse-Platform/
 │   ├── core/              # 공통 기반 — common · abstract(QueryParams · Data · Fetcher) · standard_models · query(Registry · QueryExecutor)
 │   ├── providers/         # models/<provider>/ (provider 하나 = 폴더 하나) · process_models/ (가공용 Data)
 │   ├── app/               # FastAPI — 데이터 경로 자동 생성 · 로그인 · 메뉴 · 위젯 설정 · 저장소 · 관리자
-│   └── worker/            # 사용자 PC Fetcher (준비 중)
+│   └── worker/            # 사용자 PC Fetcher (MarketPulseFetcher.exe)
 ├── web/                   # React 프론트 (Vercel)
 ├── tests/                 # 아키텍처 · 규칙 · provider · API 테스트
 └── docs/                  # 개발 문서 · TET 파이프라인

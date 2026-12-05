@@ -12,6 +12,7 @@ dependencies = [
     "fastapi>=0.110",
     "aiohttp>=3.9",
     "uvicorn>=0.29",
+    "websockets>=12",                      # uvicorn 의 웹소켓 (/ws/fetcher — 로컬 Fetcher 접속)
     "sqlalchemy>=2",                       # 앱 DB — 사용자 · 위젯 (APP_DATABASE_URL)
     "pyjwt>=2.8",                          # 로그인 토큰 (HS256)
     "bcrypt>=4",                           # 비밀번호 해시

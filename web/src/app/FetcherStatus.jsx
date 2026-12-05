@@ -14,7 +14,7 @@ import { notify, setFetcherLink, shutdownFetcher } from '../common';
 
 // 로컬 Fetcher 다운로드 위치
 const FETCHER_DOWNLOAD_URL =
-  'https://github.com/yup2dev/marketpulse/releases/latest';
+  'https://github.com/yup2dev/MarketPulse-Platform/releases/latest';
 
 // 설치돼 있으면 OS가 이 스킴으로 Fetcher를 기동한다(Fetcher가 첫 실행 시 자가등록).
 const FETCHER_LAUNCH_URL = 'marketpulse://start';

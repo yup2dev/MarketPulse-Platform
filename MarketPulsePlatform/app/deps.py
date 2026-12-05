@@ -2,7 +2,8 @@
 
 바꿔 끼우는 자리
   - 캐시: REDIS_URL 이 있으면 RedisCache, 없으면 NullCache
-  - local 통로: app.realtime 의 LocalBridge 를 LocalExtractor(bridge=...) 로 (Phase 4 — 지금은 없어서 503 fetcher_offline)
+  - local 통로: app.realtime 의 FetcherPool(/ws/fetcher 로 들어온 사용자 PC 의 exe)을 LocalExtractor(bridge=...) 로.
+    그 사용자의 exe 가 없으면 503 fetcher_offline
   - db 세션: DATABASE_URL 이 있으면 DbExtractor(session_factory=...), 없으면 503 db_unavailable
   - 사용자: get_user_id — Authorization: Bearer <JWT> (app/auth.py). 토큰이 없으면 익명(None), 틀리면 401 invalid_token
   - 앱 DB: get_db — 운영 DB 의 users · user_widgets · user_workspaces · menu_management … (app/db/orm, APP_DATABASE_URL)
@@ -27,7 +28,9 @@ from MarketPulsePlatform.core.abstract import Target
 from MarketPulsePlatform.core.common import (
     Cache, ChainedCredentialStore, EnvCredentialStore, MemoryCredentialStore, NullCache, RedisCache,
 )
-from MarketPulsePlatform.core.query import CachePolicy, CommandContext, DbExtractor, Extractor, QueryExecutor, Registry
+from MarketPulsePlatform.core.query import (
+    CachePolicy, CommandContext, DbExtractor, Extractor, LocalExtractor, QueryExecutor, Registry,
+)
 
 @lru_cache
 def get_registry() -> Registry:
@@ -40,7 +43,9 @@ def build_cache(settings: Settings) -> Cache:
 
 
 def build_extractors(settings: Settings) -> dict[Target, Extractor]:
-    extractors: dict[Target, Extractor] = {}
+    from MarketPulsePlatform.app.realtime import get_pool
+
+    extractors: dict[Target, Extractor] = {Target.LOCAL: LocalExtractor(get_pool())}
     if settings.database_url:
         extractors[Target.DB] = DbExtractor(get_data_sessions())
     return extractors
@@ -163,3 +168,6 @@ def reset() -> None:
     """캐시해 둔 설정 · 레지스트리 · 실행기 · 앱 DB · 게이트를 비운다 (테스트 · 설정 바꾼 뒤)."""
     for cached in (get_settings, get_registry, get_executor, get_app_sessions, get_data_sessions, get_gate):
         cached.cache_clear()
+    from MarketPulsePlatform.app.realtime import reset_pool
+
+    reset_pool()

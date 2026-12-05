@@ -25,7 +25,7 @@ import { notify, confirmDialog, keysAPI, providersAPI, conceptsAPI } from '../..
 import useFetcherHealth from '../../hooks/useFetcherHealth';
 import WidgetSettings from './WidgetSettings';
 
-const FETCHER_DOWNLOAD_URL = 'https://github.com/yup2dev/marketpulse/releases/latest';
+const FETCHER_DOWNLOAD_URL = 'https://github.com/yup2dev/MarketPulse-Platform/releases/latest';
 
 // 카드 정렬 우선순위 (나머지는 이름순)
 const PROVIDER_ORDER = ['ecos', 'kosis', 'fred', 'kis', 'fmp', 'polygon', 'alphavantage', 'tiingo', 'eia'];

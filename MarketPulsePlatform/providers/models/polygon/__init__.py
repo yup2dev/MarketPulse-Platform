@@ -1,6 +1,6 @@
 """Polygon.io provider — 미국 주식 뉴스 · 재무 EPS · 옵션 체인 · 공매도 잔고 · 기술 지표 · 호가 · 내부자 거래 (유료 키).
 
-실시간 체결 스트림(WebSocket)은 조회가 아니라서 여기 두지 않는다 — app.realtime (Phase 4).
+실시간 체결 스트림(WebSocket)은 조회가 아니라서 여기 두지 않는다 — app.realtime 에 붙일 자리 (아직 없다).
 """
 from MarketPulsePlatform.core.abstract import Provider
 from MarketPulsePlatform.providers.models.polygon.company_news import PolygonCompanyNewsFetcher

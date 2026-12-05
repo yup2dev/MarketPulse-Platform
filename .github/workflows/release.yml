@@ -1,0 +1,79 @@
+name: Release Fetcher
+
+# 사용자 PC 의 로컬 Fetcher(MarketPulseFetcher.exe) 를 빌드해 GitHub Release 에 올린다.
+#   git tag v1.0.0 && git push origin v1.0.0
+# 태그(v1.0.0) 와 MarketPulsePlatform/worker/__init__.py 의 __version__ 이 다르면 실패한다.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          PKG=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' MarketPulsePlatform/worker/__init__.py)
+          if [ "${{ github.ref_type }}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$PKG" ]; then
+            echo "::error::태그($GITHUB_REF_NAME)와 worker.__version__($PKG) 가 다릅니다"; exit 1
+          fi
+          echo "version=$PKG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Build exe
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[local]" pyinstaller
+          pyinstaller packaging/fetcher.spec --noconfirm --distpath dist --workpath build/pyinstaller
+
+      # 빌드한 exe 가 뜨고 /health 에 답하는지 — 그리고 화면의 종료 요청으로 끝나는지
+      - name: Smoke test
+        shell: bash
+        run: |
+          ./dist/MarketPulseFetcher.exe > fetcher.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8765/health | grep -q '"${{ steps.ver.outputs.version }}"'
+          curl -fs -X POST http://127.0.0.1:8765/shutdown -H "Origin: https://finance.dns-co.kr" -H "X-MarketPulse-Control: 1"
+          cat fetcher.log
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Marketpulse ${{ steps.ver.outputs.version }}
+          files: dist/MarketPulseFetcher.exe
+          body: |
+            ## Marketpulse ${{ steps.ver.outputs.version }}
+
+            웹(https://finance.dns-co.kr)은 설치 없이 씁니다. Yahoo Finance 처럼 서버에서 받을 수 없는 데이터는
+            내 PC 에서 받아 오므로, 그 위젯을 쓰려면 이 Fetcher 를 실행하세요.
+
+            ### 다운로드
+            - **Windows**: `MarketPulseFetcher.exe` — 받아서 실행하면 창이 하나 뜹니다 (닫으면 종료)
+
+            ### 사용
+            1. `MarketPulseFetcher.exe` 실행 (127.0.0.1:8765)
+            2. 웹에 로그인 — 화면이 Fetcher 에 연결 토큰을 넘기고, Fetcher 가 서버에 붙습니다
+            3. Yahoo 위젯이 내 PC 를 거쳐 채워집니다. 설정 화면에서 웹 연동을 끄거나 Fetcher 를 종료할 수 있습니다
+
+            데이터 소스 키는 서버로 보내지 않습니다. 기록: `%APPDATA%\MarketPulseFetcher\fetcher.log`

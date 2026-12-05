@@ -1,8 +1,13 @@
-"""worker — 사용자 PC 에서 도는 Fetcher(exe). (Phase 4 — 아직 비어 있다)
+"""worker — 사용자 PC 에서 도는 로컬 Fetcher (MarketPulseFetcher.exe).
 
-하는 일: 서버 /ws/fetcher 에 접속해 요청을 받으면 target=local fetcher 의 make_query → run_extract 를 돌려 행(JSON)을 돌려준다.
-검증(transform_data) · 캐시는 서버가 한다.
+  catalog     이 exe 가 실행할 수 있는 모델 — providers 의 target=local fetcher 전부
+  runner      요청 하나 실행 — make_query → run_extract (검증 · 캐시는 서버가 한다). 키는 받지도 보내지도 않는다
+  state       토큰 · 접속할 백엔드 · 웹 연동 스위치 (이 PC 의 사용자 폴더에 저장)
+  link        서버 /ws/fetcher 접속 — 요청을 받아 runner 로 실행하고 답한다 (끊기면 다시 붙는다)
+  local_api   127.0.0.1:8765 — 화면(web/src/common/api/localFetcher.js)이 부르는 /health · /link · /user-token · /shutdown
+  __main__    exe 진입점
 
 의존 규칙: core.common · core.abstract · providers 만 import 한다. core.query · app 은 모른다 —
 exe 에 FastAPI 가 실리지 않게 (tests/test_architecture.py 가 지킨다).
 """
+__version__ = "1.0.0"

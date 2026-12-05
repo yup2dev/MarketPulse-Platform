@@ -1,4 +1,4 @@
-// 백엔드 = MarketPulsePlatform (FastAPI). 로컬 Fetcher는 사용자 PC에서 돈다 (플랫폼 Phase 4 — 아직 없음).
+// 백엔드 = MarketPulsePlatform (FastAPI). 로컬 Fetcher(MarketPulseFetcher.exe)는 사용자 PC에서 돈다 — localFetcher.js.
 //
 // 주소:
 //   개발(npm run dev)  VITE_API_URL 을 비우면 같은 주소의 /api 로 부른다 → vite.config.js 의 프록시가 localhost:8000 으로 넘긴다.

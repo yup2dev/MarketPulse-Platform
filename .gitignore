@@ -9,3 +9,5 @@ var/
 .vercel/
 
 .vercel
+build/
+dist/

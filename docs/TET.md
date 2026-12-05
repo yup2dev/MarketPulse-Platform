@@ -119,7 +119,7 @@ query.to_source_params() == {'series_id': 'DGS10,DGS2', 'observation_start': '20
 ```
 
 **실패** — `ValueError`(pydantic `ValidationError` 포함)를 던지면 실행기(`Fetcher.make_query`)가 **422 `invalid_params`** 로 바꾼다.
-local target 이면 exe 에서 같은 `transform_query` 로 한 번 더 검증한다 (서버가 보낸 JSON 을 다시 모델로 — exe 는 Phase 4 에서 만든다).
+local target 이면 exe 에서 같은 `transform_query` 로 한 번 더 검증한다 (서버가 보낸 JSON 을 다시 모델로 — exe 는 MarketPulsePlatform/worker).
 
 ---
 

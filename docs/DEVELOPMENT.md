@@ -36,8 +36,8 @@ MarketPulsePlatform/
     db/session.py            DATABASE_URL(데이터 DB, 조회 전용) · APP_DATABASE_URL(사용자 · 위젯) → 세션 공장
     db/models.py             앱 DB 테이블 — users · widget_types · widgets · widget_prefs
     widgets/                 위젯 규칙 — 코드값 · 매핑 완성 검사 · 기본 위젯(builtin/*.json) · 호출 게이트
-    realtime/                (Phase 4 자리)
-  worker/                    (Phase 4 자리 — fetcher.exe)
+    realtime/                로컬 Fetcher 워커 풀 (/ws/fetcher → LocalExtractor)
+  worker/                    사용자 PC 의 로컬 Fetcher (MarketPulseFetcher.exe) — 아래 '로컬 Fetcher'
 tests/                       네트워크 · 실제 Redis 없이 돈다
 web/                         화면 (React + Vite) — 이 API 에 맞춘 MarketPulse 프론트. 따로 빌드 · 배포 (web/README.md)
 ```
@@ -187,6 +187,23 @@ providers/process_models/stock/price_performance.py  PricePerformanceData       
 - 모델 이름은 `fetcher_dict` 에 등록한 이름 그대로다. 표준 이름(`Series`)으로 묶은 경로는 없다.
 - 앱이 뜰 때 Registry 를 훑어 경로마다 그 모델의 파라미터 · 선택지를 `/docs` 에 싣는다 (`app/api/data.py`). 새 모델은 등록하면 끝이다.
 - 데이터가 아닌 API(로그인 · 메뉴 · 위젯 설정 · 저장소)는 `app/api/` 에 `router = APIRouter(...)` 파일을 두면 붙는다 (`include_routers`).
+
+## 로컬 Fetcher — 서버에서 막히는 조회는 사용자 PC 가
+
+`target=local` fetcher(yahoo)는 서버가 실행하지 않는다. 사용자 PC 의 `MarketPulseFetcher.exe`(`MarketPulsePlatform/worker`)가 실행한다.
+
+```
+화면 ──POST /user-token {fetcher 토큰, 백엔드}──▶ exe (127.0.0.1:8765)
+exe  ──/ws/fetcher hello {토큰, 버전, 실행할 수 있는 모델}──▶ 서버 풀 (app/realtime)
+조회 /api/data/yahoo/… ─▶ LocalExtractor ─▶ 그 사용자의 exe 로 request ─▶ make_query → run_extract ─▶ result
+                                                                         서버가 transform_data(검증) 후 응답
+```
+
+- exe 가 없으면 `503 fetcher_offline`, 모델을 모르는 옛 exe 면 `fetcher_outdated`, 60초 안에 답이 없으면 `fetcher_timeout`.
+- 키는 오가지 않는다. exe 가 실행하는 것은 등록된 local fetcher 뿐이다.
+- 127.0.0.1:8765 는 `/health` 밖은 허용한 출처(`worker/local_api.py` `ALLOWED_ORIGINS`, 더하려면 `MP_FETCHER_ORIGINS`)만 부를 수 있다.
+- 개발: `python -m MarketPulsePlatform.worker` (`pip install -e ".[local]"`). 상태 · 기록은 `%APPDATA%\MarketPulseFetcher`.
+- 빌드: `pyinstaller packaging/fetcher.spec`. 릴리스는 `worker.__version__` 을 올리고 `git tag v<버전> && git push origin v<버전>` — `release.yml` 이 테스트 → 빌드 → 실행 확인 → Release 에 exe 를 올린다.
 
 ## 배포 — main 에 push 하면 저절로
 
