@@ -28,6 +28,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
     name="MarketPulseFetcher",
+    icon=SPECPATH + "/marketpulse.ico",   # web/public/favicon.svg 의 앱 아이콘 (16~256px)
     console=True,
     upx=False,
 )
