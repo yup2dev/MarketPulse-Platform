@@ -157,7 +157,7 @@
  {"widget_id": "breaking-news", "opt_name": "tagSymbol", "opt_value": "true"},
  {"widget_id": "macro-summary", "opt_name": "extra.labor", "opt_value": "/data/fred/LaborMarketIndicators?date={date}"},
  {"widget_id": "macro-summary", "opt_name": "extra.sentiment", "opt_value": "/data/fred/MarketSentiment?date={date}"},
- {"widget_id": "macro-summary", "opt_name": "extra.yields", "opt_value": "/data/{provider}/YieldCurve?date={date}"},
+ {"widget_id": "macro-summary", "opt_name": "extra.yields", "opt_value": "/data/fred/YieldCurve?date={date}"},
  {"widget_id": "macro-summary", "opt_name": "provider", "opt_value": "fred"},
  {"widget_id": "cpi-breakdown", "opt_name": "centerLabel", "opt_value": "CPI"},
  {"widget_id": "cpi-breakdown", "opt_name": "changeHeader", "opt_value": "상승률"},
