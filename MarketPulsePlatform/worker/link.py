@@ -7,6 +7,7 @@ hello(토큰 · 버전 · 실행할 수 있는 모델) → welcome 이면 풀에
 import asyncio
 import json
 import logging
+import ssl
 from pathlib import Path
 from typing import Any, Mapping, Optional
 from urllib.parse import urlsplit, urlunsplit
@@ -22,6 +23,16 @@ log = logging.getLogger(__name__)
 PING_EVERY = 20.0          # 프록시(nginx 60초)가 조용한 연결을 끊지 않게
 MAX_PARALLEL = 4           # 동시에 실행하는 조회 수
 POLICY_VIOLATION = 1008    # 서버가 토큰을 거절할 때의 닫기 코드
+
+
+def ssl_context() -> ssl.SSLContext:
+    """서버 인증서 확인 — certifi 묶음으로. Windows 의 OpenSSL 은 시스템 저장소에 새 루트(ISRG Root YE · X2)가 없으면
+    만료된 교차 서명으로 체인을 만들어 'certificate has expired' 로 실패한다 (브라우저는 괜찮아도)."""
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
 
 
 def socket_url(backend: str) -> str:
@@ -57,7 +68,7 @@ class Link:
     # ── 접속 고리 ─────────────────────────────────────────────
     async def run_forever(self) -> None:
         delay = 1.0
-        async with aiohttp.ClientSession() as http:
+        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=ssl_context())) as http:
             while True:
                 self.changed.clear()
                 token, backend = self.state.token, self.state.backend
