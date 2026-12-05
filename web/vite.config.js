@@ -7,11 +7,13 @@ export default defineConfig({
   resolve: {
     extensions: ['.jsx', '.js', '.mjs', '.ts', '.tsx', '.json'],
   },
-  // 개발 서버는 /api · /health 를 MarketPulsePlatform(uvicorn MarketPulsePlatform.app.main:app, :8000)으로 넘긴다
+  // 개발 서버는 /api · /health · /ws 를 MarketPulsePlatform(uvicorn MarketPulsePlatform.app.main:app, :8000)으로 넘긴다
+  // (/ws/fetcher — 로컬 Fetcher 는 화면 주소(이 개발 서버)를 서버 주소로 받아 여기로 붙는다)
   server: {
     proxy: {
       '/api': { target: 'http://localhost:8000', changeOrigin: true },
       '/health': { target: 'http://localhost:8000', changeOrigin: true },
+      '/ws': { target: 'ws://localhost:8000', ws: true, changeOrigin: true },
     },
   },
 })

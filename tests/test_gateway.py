@@ -25,6 +25,9 @@ def test_filter_dated_rows_newest_first():
     rows = [{"date": "2026-01-01"}, {"date": "2026-03-01"}, {"date": "2025-01-01"}]
     assert [r["date"] for r in filter_dated_rows(rows, "2026-01-01", None)] == ["2026-03-01", "2026-01-01"]
     assert filter_dated_rows([{"x": 1}], "2026-01-01", None) == [{"x": 1}]
+    # 분봉 — 같은 날 안도 시각이 늦은 것이 위
+    bars = [{"date": "2026-12-03T15:55:00-05:00"}, {"date": "2026-12-04T09:30:00-05:00"}, {"date": "2026-12-04T09:35:00-05:00"}]
+    assert [r["date"][-14:-6] for r in filter_dated_rows(bars, "2026-12-03", "2026-12-04")] == ["09:35:00", "09:30:00", "15:55:00"]
 
 
 def test_gateway_accepts_widget_params(client, monkeypatch):

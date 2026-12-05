@@ -83,4 +83,5 @@ def filter_dated_rows(rows: Any, start: Optional[str], end: Optional[str]) -> An
     lo, hi = (str(start)[:10] if start else None), (str(end)[:10] if end else None)
     if lo or hi:
         rows = [r for r in rows if (d := day(r)) is not None and (lo is None or d >= lo) and (hi is None or d <= hi)]
-    return sorted(rows, key=lambda r: day(r) or "", reverse=True)
+    # 같은 날 안(분봉)도 시각 순서가 맞게 날짜 칸 전체로 정렬한다
+    return sorted(rows, key=lambda r: str(r.get(key) or ""), reverse=True)

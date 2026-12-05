@@ -27,7 +27,7 @@ export function pick(res, path = 'results') {
   return path.split('.').reduce((o, k) => (o == null ? o : o[k]), res);
 }
 
-/** 봉 응답의 필드 이름을 소문자로 맞춘다 (date·open·high·low·close·volume) */
+/** 봉 응답의 필드 이름을 소문자로 맞추고 오래된 것부터 놓는다 (date·open·high·low·close·volume) — /api/data 는 최신이 위다 */
 export function normalizeBars(rows) {
   return (rows || [])
     .map((r) => ({
@@ -38,7 +38,8 @@ export function normalizeBars(rows) {
       close:  r.close ?? r.Close,
       volume: r.volume ?? r.Volume,
     }))
-    .filter((b) => b.close != null);
+    .filter((b) => b.close != null)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 
 /** 마지막 거래일의 종가 배열 + 그 전날 종가 — 분봉 며칠치를 날짜로 가른다 */

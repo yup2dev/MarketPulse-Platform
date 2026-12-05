@@ -86,9 +86,10 @@ export const TRANSFORMS = {
     apply: (rows) => rows.map((a) => ({ ...a, _time: newsTime(a), _tag: symbolsOf(a)[0] })),
   },
 
-  // 만기 이름을 짧게(_label: '3-Month' → '3M') + 만기 순
+  // 만기 순 + 만기 이름을 짧게(_label: '3m' · '3-Month' → '3M'). Mp YieldCurve(rate · maturity_years) → value · years
   yield_points: {
     apply: (rows) => rows
+      .map(yieldPoint)
       .filter((r) => r.value != null)
       .sort((a, b) => (a.years ?? 0) - (b.years ?? 0))
       .map((r) => ({ ...r, _label: shortMaturity(r.maturity) })),
@@ -128,7 +129,7 @@ export const TRANSFORMS = {
   macro_kpis: {
     apply: (_rows, { response, extra }) => {
       const md = resultsMeta(response);
-      const yieldOf = (years) => (extra.yields || []).find((r) => r.years === years)?.value;
+      const yieldOf = (years) => (extra.yields || []).map(yieldPoint).find((r) => r.years === years)?.value;
       const metric = (list, name) => (list || []).find((r) => r.metric === name);
       const pct = (v, digits = 2) => fmtPct(v, digits, { sign: false, empty: null });
       const vix = metric(extra.sentiment, 'VIX');
@@ -173,15 +174,17 @@ export const TRANSFORMS = {
   // 기관 보유: 보유 가치 큰 순 + 보고일(asOf)을 meta 로
   holders_top: {
     apply: (rows) => {
-      const list = rows.filter((r) => r.name).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+      const list = rows.map((r) => ({ ...r, name: r.name ?? r.holder }))
+        .filter((r) => r.name).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
       return { rows: list, meta: { asOf: list.map((r) => r.date_reported).filter(Boolean).sort().pop() || '' } };
     },
   },
 
-  // 배당(Mp HistoricalDividends: ex_dividend_date · amount): 오래된 것부터 + 막대 아래 이름(_label: 'YY.MM') + 통화를 meta 로
+  // 배당(Mp HistoricalDividends: date(배당락일) · amount): 오래된 것부터 + 막대 아래 이름(_label: 'YY.MM') + 통화를 meta 로
   dividend_bars: {
     apply: (rows) => {
-      const list = rows.filter((r) => r.amount != null && r.ex_dividend_date)
+      const list = rows.map((r) => ({ ...r, ex_dividend_date: r.ex_dividend_date ?? r.date }))
+        .filter((r) => r.amount != null && r.ex_dividend_date)
         .sort((a, b) => String(a.ex_dividend_date).localeCompare(String(b.ex_dividend_date)));
       return {
         rows: list.map((r) => {
@@ -199,7 +202,7 @@ export const TRANSFORMS = {
       const news = (extra.news || []).map((a) => ({
         _kind: 'news', _tag: '뉴스', _at: a.date, title: a.title, _href: a.url,
       }));
-      const filings = rows.map((f) => ({
+      const filings = rows.map(filing).map((f) => ({
         _kind: 'filing', _tag: '공시', _at: f.filing_date,
         title: [f.report_type, filingSubject(f)].filter(Boolean).join(' · '), _href: f.report_url,
       }));
@@ -226,6 +229,7 @@ export const TRANSFORMS = {
   // 공시 표: 최신 순 + 내용(_subject) + 정기 보고서 강조(_tone)
   filing_rows: {
     apply: (rows) => rows
+      .map(filing)
       .filter((f) => f.filing_date)
       .sort((a, b) => String(b.filing_date).localeCompare(String(a.filing_date)))
       .map((f) => ({
@@ -511,6 +515,12 @@ function timeAgo(iso) {
   return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
 }
 
+/** Mp CompanyFilings(form_type · url) → 화면의 report_type · report_url */
+const filing = (f) => ({ ...f, report_type: f.report_type ?? f.form_type, report_url: f.report_url ?? f.url });
+
+/** Mp YieldCurve(rate · maturity_years) → value · years */
+const yieldPoint = (r) => ({ ...r, value: r.value ?? r.rate, years: r.years ?? r.maturity_years });
+
 const isPeriodic = (f) => ['10-K', '10-Q'].includes(String(f.report_type || '').replace('/A', ''));
 
 /** 13F 보유 종목 한 줄 + 매매 구분(_move · _tone) — 상태 값이 없으면 주식 수 변화의 부호로 */
@@ -582,9 +592,9 @@ const COUNTRY_CODES = {
   Netherlands: 'NL', Belgium: 'BE', Austria: 'AT', Portugal: 'PT', Ireland: 'IE', Greece: 'GR', Poland: 'PL',
 };
 
-/** '3-Month' → '3M', '10-Year' → '10Y' */
+/** '3-Month' · '3m' → '3M', '10-Year' · '10y' → '10Y' */
 function shortMaturity(name) {
-  const m = /^(\d+)[-\s]*(month|year)/i.exec(String(name || ''));
+  const m = /^(\d+)[-\s]*(m|y)/i.exec(String(name || ''));
   return m ? `${m[1]}${m[2][0].toUpperCase()}` : String(name || '');
 }
 

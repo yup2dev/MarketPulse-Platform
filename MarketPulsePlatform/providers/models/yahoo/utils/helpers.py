@@ -1,4 +1,5 @@
 """Yahoo 도우미 — yfinance 결과를 JSON 으로 보낼 수 있는 행으로 (exe 에서 돈다). HTTP 는 비슷한 종목(peers) 요청 하나뿐."""
+import re
 from datetime import date, datetime, timezone
 from typing import Any, Optional
 
@@ -20,9 +21,26 @@ def with_change(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def to_row(record: dict[str, Any]) -> dict[str, Any]:
-    """yfinance 레코드 → 표준 칸 행."""
-    row: dict[str, Any] = {"date": to_day(record.get("Date", record.get("Datetime")))}
+#: 하루보다 짧은 봉 간격 — 봉 시각(분)까지 보낸다
+INTRADAY = ("1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h")
+#: Yahoo 가 받는 기간 꼴 (1d · 2d · 5d · 1mo · 6mo · 1y · 10y · ytd · max)
+PERIOD = re.compile(r"^(\d+(d|wk|mo|y)|ytd|max)$")
+
+
+def parse_period(value: Optional[str]) -> Optional[str]:
+    """기간 문자열 검사 · 소문자로. 꼴이 다르면 ValueError (422)."""
+    if value is None:
+        return None
+    v = str(value).strip().lower()
+    if not PERIOD.match(v):
+        raise ValueError("기간은 1d · 5d · 1mo · 6mo · 1y · ytd · max 꼴입니다")
+    return v
+
+
+def to_row(record: dict[str, Any], intraday: bool = False) -> dict[str, Any]:
+    """yfinance 레코드 → 표준 칸 행. 분봉은 date 에 거래소 시각(ISO, 오프셋 포함)을, 그 밖은 날짜만."""
+    stamp = record.get("Datetime", record.get("Date"))
+    row: dict[str, Any] = {"date": stamp.isoformat() if intraday and isinstance(stamp, datetime) else to_day(stamp)}
     for source, name in COLUMNS.items():
         row[name] = to_plain(record.get(source))
     return row
