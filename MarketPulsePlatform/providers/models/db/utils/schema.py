@@ -538,4 +538,61 @@ class MBS_IN_SECTOR_PERF(Base):
     base_ymd = Column(Date, nullable=False)
 
 
-__all__ = ["Base", "MBS_IN_STBD_MST", "MBS_IN_INDX_STBD", "MBS_IN_STK_STBD", "MBS_IN_INSTI_MST", "MBS_IN_INSTI_PORT", "MBS_IN_INSTI_HOLD", "MBS_IN_INSTI_PERF", "MBS_IN_FX_STBD", "MBS_IN_STK_PROFILE", "MBS_IN_STK_RELATIONS", "MBS_IN_FINANCIAL_METRICS", "MBS_IN_ARTICLE", "MBS_PROC_ARTICLE", "MBS_IN_QUANT_SNAPSHOT", "MBS_IN_QUANT_PANEL", "MBS_IN_INSTI_PORT_HIST", "MBS_IN_INSTI_HOLD_HIST", "MBS_IN_RESEARCH_RPT", "MBS_IN_STK_PERIOD_RTN", "MBS_IN_SECTOR_PERF"]
+# ── 산업 화면 카탈로그 — 운영 DB 행으로 관리한다 (산업 → 데이터셋 → 계열 · 관련 업종) ──
+
+class INDUSTRIES(Base):
+    """산업 — 산업 화면 왼쪽 목록 한 줄."""
+
+    __tablename__ = 'industries'
+
+    industry_code = Column(String(30), primary_key=True)
+    name = Column(String(100), nullable=False)
+    sort_seq = Column(Integer, nullable=False, default=0)
+    new_yn = Column(String(1), nullable=False, default='N')
+    use_yn = Column(String(1), nullable=False, default='Y')
+
+
+class INDUSTRY_DATASETS(Base):
+    """데이터셋 — 산업 안의 통계 하나 = 등록 모델 하나(provider · model) + 모든 계열에 붙는 파라미터."""
+
+    __tablename__ = 'industry_datasets'
+
+    dataset_id = Column(String(50), primary_key=True)
+    industry_code = Column(String(30), nullable=False, index=True)
+    group_name = Column(String(50))
+    name = Column(String(200), nullable=False)
+    provider = Column(String(50), nullable=False)
+    model = Column(String(100), nullable=False)
+    params = Column(String(300))
+    frequency = Column(String(1), nullable=False, default='M')
+    unit = Column(String(30))
+    source = Column(String(100))
+    note = Column(String(300))
+    sort_seq = Column(Integer, nullable=False, default=0)
+    use_yn = Column(String(1), nullable=False, default='Y')
+
+
+class INDUSTRY_DATASET_SERIES(Base):
+    """계열 — 데이터셋 차트 위 칩 하나 (그 모델을 부를 때 덧붙일 파라미터 'category=dram')."""
+
+    __tablename__ = 'industry_dataset_series'
+
+    dataset_id = Column(String(50), primary_key=True)
+    series_seq = Column(Integer, primary_key=True)
+    series_code = Column(String(50), nullable=False)
+    label = Column(String(100), nullable=False)
+    series_params = Column(String(300), nullable=False)
+
+
+class INDUSTRY_SECTORS(Base):
+    """관련 기업 연결 — 종목 마스터(mbs_in_stbd_mst)의 업종 값 (KR sector=KSIC · US industry=GICS)."""
+
+    __tablename__ = 'industry_sectors'
+
+    industry_code = Column(String(30), primary_key=True)
+    market = Column(String(10), primary_key=True)
+    sector_name = Column(String(200), primary_key=True)
+    match_field = Column(String(20), nullable=False, default='sector')
+
+
+__all__ = ["Base", "MBS_IN_STBD_MST", "MBS_IN_INDX_STBD", "MBS_IN_STK_STBD", "MBS_IN_INSTI_MST", "MBS_IN_INSTI_PORT", "MBS_IN_INSTI_HOLD", "MBS_IN_INSTI_PERF", "MBS_IN_FX_STBD", "MBS_IN_STK_PROFILE", "MBS_IN_STK_RELATIONS", "MBS_IN_FINANCIAL_METRICS", "MBS_IN_ARTICLE", "MBS_PROC_ARTICLE", "MBS_IN_QUANT_SNAPSHOT", "MBS_IN_QUANT_PANEL", "MBS_IN_INSTI_PORT_HIST", "MBS_IN_INSTI_HOLD_HIST", "MBS_IN_RESEARCH_RPT", "MBS_IN_STK_PERIOD_RTN", "MBS_IN_SECTOR_PERF", "INDUSTRIES", "INDUSTRY_DATASETS", "INDUSTRY_DATASET_SERIES", "INDUSTRY_SECTORS"]

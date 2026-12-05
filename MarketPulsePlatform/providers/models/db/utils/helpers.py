@@ -1,8 +1,14 @@
 """db 도우미 — fetcher 들이 같이 쓰는 값 변환 · 조회 · 행 만들기. 테이블 정의는 utils/schema.py."""
 from collections import defaultdict
+from datetime import date
 from typing import Any, Optional
+from urllib.parse import parse_qsl
 
-from MarketPulsePlatform.providers.models.db.utils.schema import MBS_IN_FX_STBD, MBS_IN_INSTI_PORT_HIST, MBS_IN_STK_PROFILE
+from MarketPulsePlatform.core.common import EmptyDataError
+
+from MarketPulsePlatform.providers.models.db.utils.schema import (
+    INDUSTRY_DATASET_SERIES, INDUSTRY_DATASETS, MBS_IN_FX_STBD, MBS_IN_INSTI_PORT_HIST, MBS_IN_STK_PROFILE,
+)
 
 #: 스크리너 범위 조건을 걸 수 있는 지표 — 각각 <지표>_min · <지표>_max 파라미터가 생긴다
 RANGE_FIELDS = (
@@ -101,3 +107,101 @@ def screener_matches(row: dict[str, Any], q: Any) -> bool:
         if (lo is not None and v < lo) or (hi is not None and v > hi):
             return False
     return True
+
+
+# ── 산업 화면 ───────────────────────────────────────────
+
+#: 기간 → 마지막 시점에서 몇 개월 (None = 전부)
+INDUSTRY_PERIODS: dict[str, Optional[int]] = {"1y": 12, "3y": 36, "5y": 60, "10y": 120, "max": None}
+#: 차트 · 카드 · 표가 같은 요청(같은 캐시)을 쓰게 늘 이만큼 받아 잘라 쓴다
+INDUSTRY_FETCH_YEARS = 10
+
+
+def query_string(text: Optional[str]) -> dict[str, str]:
+    """'flow=export&category=dram' → {'flow': 'export', 'category': 'dram'}."""
+    return dict(parse_qsl(text or "", keep_blank_values=True))
+
+
+def months_since(rows: list[dict[str, Any]], months: Optional[int]) -> list[dict[str, Any]]:
+    """날짜 오름차순 행 — 마지막 시점에서 months 개월 (그 달 포함)."""
+    if not months or not rows:
+        return rows
+    last = str(rows[-1]["date"])
+    y, m = divmod(int(last[:4]) * 12 + int(last[5:7]) - 1 - (months - 1), 12)
+    first = f"{y:04d}-{m + 1:02d}-01"
+    return [r for r in rows if str(r["date"]) >= first]
+
+
+def industry_value(v: Optional[float], unit: Optional[str]) -> str:
+    if v is None:
+        return "—"
+    if unit == "USD":
+        for div, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+            if abs(v) >= div:
+                return f"${v / div:,.2f}{suffix}"
+        return f"${v:,.0f}"
+    return f"{v:,.1f}"
+
+
+def signed_pct(v: Optional[float]) -> str:
+    return "—" if v is None else f"{v:+.1f}%"
+
+
+def industry_cards(rows: list[dict[str, Any]], unit: Optional[str]) -> list[dict[str, Any]]:
+    """데이터셋 요약 카드 — 최신 · 전년 대비 · 직전 대비 · 최근 3기간 평균 YoY · 올해 누적(금액) 또는 1년 평균(지수) · 1년 최고·최저.
+
+    rows = 날짜 오름차순 {date, value, yoy, mom}.
+    """
+    if not rows:
+        return []
+    last = rows[-1]
+    day = str(last["date"])
+    recent = [r["yoy"] for r in rows[-3:] if r.get("yoy") is not None]
+    avg3 = sum(recent) / len(recent) if recent else None
+    valued = [r for r in months_since(rows, 12) if r.get("value") is not None]
+    cards = [
+        {"key": "latest", "label": f"최신 ({day[:7]})", "value": industry_value(last.get("value"), unit), "hint": unit},
+        {"key": "yoy", "label": "전년 대비", "value": signed_pct(last.get("yoy")), "tone": last.get("yoy")},
+        {"key": "mom", "label": "직전 대비", "value": signed_pct(last.get("mom")), "tone": last.get("mom")},
+        {"key": "avg3", "label": "최근 3기간 평균 YoY", "value": signed_pct(avg3), "tone": avg3},
+    ]
+    if unit == "USD":   # 금액(흐름) — 올해 누적을 작년 같은 기간과
+        this_year, prev_year = day[:4], str(int(day[:4]) - 1)
+        months = {str(r["date"])[5:7] for r in rows if str(r["date"])[:4] == this_year}
+        now_sum = sum(r.get("value") or 0 for r in rows if str(r["date"])[:4] == this_year)
+        prev_sum = sum(r.get("value") or 0 for r in rows if str(r["date"])[:4] == prev_year and str(r["date"])[5:7] in months)
+        ytd = (now_sum / prev_sum - 1) * 100 if prev_sum else None
+        cards.append({"key": "ytd", "label": "올해 누적 (YTD)", "value": signed_pct(ytd), "tone": ytd,
+                      "hint": f"{this_year}년 {len(months)}개월 합계, 전년 같은 기간 대비"})
+    else:               # 지수(수준) — 1년 평균
+        vals = [r["value"] for r in valued]
+        cards.append({"key": "avg12", "label": "1년 평균", "value": industry_value(sum(vals) / len(vals) if vals else None, unit),
+                      "hint": unit})
+    if valued:
+        hi = max(valued, key=lambda r: r["value"])
+        lo = min(valued, key=lambda r: r["value"])
+        cards.append({"key": "range", "label": "1년 최고 · 최저",
+                      "value": f"{industry_value(hi['value'], unit)} · {industry_value(lo['value'], unit)}",
+                      "hint": f"최고 {str(hi['date'])[:7]} · 최저 {str(lo['date'])[:7]}"})
+    return cards
+
+
+def industry_dataset_rows(db: Any, run_model: Any, dataset: str, series: Optional[str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """데이터셋 + 계열 → 카탈로그의 등록 모델을 한 번 부른다 (10년치, 날짜 오름차순). 모르는 계열은 첫 계열."""
+    ds = (db.query(INDUSTRY_DATASETS)
+          .filter(INDUSTRY_DATASETS.dataset_id == dataset, INDUSTRY_DATASETS.use_yn == "Y").one_or_none())
+    if ds is None:
+        raise EmptyDataError(f"없는 데이터셋: {dataset}", dataset=dataset)
+    choices = (db.query(INDUSTRY_DATASET_SERIES).filter(INDUSTRY_DATASET_SERIES.dataset_id == dataset)
+               .order_by(INDUSTRY_DATASET_SERIES.series_seq).all())
+    if not choices:
+        raise EmptyDataError(f"계열이 없는 데이터셋: {dataset}", dataset=dataset)
+    chosen = next((s for s in choices if s.series_code == series), choices[0])
+    meta = {"dataset": ds.dataset_id, "name": ds.name, "unit": ds.unit, "source": ds.source, "note": ds.note,
+            "frequency": ds.frequency, "provider": ds.provider, "model": ds.model,
+            "series": chosen.series_code, "series_label": chosen.label}
+    params = {**query_string(ds.params), **query_string(chosen.series_params),
+              "start_date": date(date.today().year - INDUSTRY_FETCH_YEARS, 1, 1).isoformat()}
+    rows = [{"date": str(r.get("date"))[:10], "value": r.get("value"), "yoy": r.get("yoy"), "mom": r.get("mom")}
+            for r in run_model(ds.provider, ds.model, **params)]
+    return sorted(rows, key=lambda r: r["date"]), meta

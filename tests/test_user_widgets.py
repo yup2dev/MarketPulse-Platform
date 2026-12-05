@@ -3,7 +3,8 @@ import pytest
 from conftest import load_reference
 
 from MarketPulsePlatform.app import deps
-from MarketPulsePlatform.app.db.orm import MenuManagement, UserWidget, UserWidgetScreen
+from MarketPulsePlatform.app.db.orm import (MenuManagement, UserWidget, UserWidgetOption, UserWidgetParam,
+                                            UserWidgetParamOption, UserWidgetScreen)
 
 pytestmark = pytest.mark.usefixtures("reference")   # 서버에 적재해 둔 기준 데이터
 
@@ -155,5 +156,24 @@ def test_gate_provider_slot_allows_every_provider_of_the_model(client, monkeypat
 
 
 def test_local_target_is_enforced_by_default(client):
-    r = client.get("/api/data/yahoo/EquityQuote", params={"symbol": "AAPL"})
+    r = client.get("/api/data/yahoo/CompanyManagement", params={"symbol": "AAPL"})
     assert r.status_code == 404 and code(r) == "api_not_registered"
+
+
+def test_gate_reads_choice_filled_endpoints_and_option_requests(client, monkeypatch):
+    """선택지가 {이름} 자리를 채우는 경로 · 옵션의 보조 요청(extra.*)도 그 위젯의 출처다."""
+    monkeypatch.setenv("WIDGET_GATE", "enforce")
+    deps.reset()
+    add_builtin("rate", endpoint="/data/{src}/{model}?country={country}")
+    with deps.get_app_sessions()() as db:
+        db.add(UserWidgetParam(widget_id="rate", param_seq=0, param_name="country", bind_type="INPUT", param_value="USA",
+                               options=[UserWidgetParamOption(option_seq=0, option_value="USA", label="US",
+                                                              option_params="src=fred&model=FredInterestRate"),
+                                        UserWidgetParamOption(option_seq=1, option_value="KOR", label="Korea",
+                                                              option_params="src=oecd&model=CountryInterestRates")]))
+        db.add(UserWidgetOption(widget_id="rate", opt_name="extra.quote", opt_value="/data/yahoo/KeyMetrics?symbol={symbol}"))
+        db.commit()
+    deps.get_gate().invalidate()
+    allowed = deps.get_gate().allowed(None)
+    assert {("fred", "FredInterestRate"), ("oecd", "CountryInterestRates"), ("yahoo", "KeyMetrics")} <= allowed
+    assert not any("{" in p or "{" in m for p, m in allowed)

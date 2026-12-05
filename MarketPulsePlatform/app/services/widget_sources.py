@@ -6,6 +6,8 @@
     기본 제공 위젯     endpoint 가 /data/{provider}/{model} 이면 그 쌍. provider 자리가 '{provider}' 면 헤더의
                       provider 선택이므로 그 모델을 주는 모든 provider. 그 밖의 endpoint(command · concepts · admin …)는
                       데이터 API(/api/data) 호출이 아니라 출처가 없다.
+                      선택지가 {이름} 자리를 채우면(option_params 'src=fred&model=FredInterestRate') 선택지마다 채운 경로도,
+                      옵션의 보조 요청(extra.* · tab.*.endpoint 값이 /data/… 인 것)도 출처다.
 
 호출 허용 (settings.widget_gate · widget_gate_local):
     off      확인하지 않는다
@@ -22,6 +24,7 @@ import re
 import threading
 import weakref
 from typing import Callable, Iterable, Optional
+from urllib.parse import parse_qsl
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -34,6 +37,7 @@ Pair = tuple[str, str]
 
 DATA_ENDPOINT = re.compile(r"^/data/([^/?]+)/([^/?]+)")
 PROVIDER_SLOT = "{provider}"
+SLOT = re.compile(r"\{(\w+)\}")
 
 
 class ApiNotRegisteredError(MpError):
@@ -56,14 +60,27 @@ def endpoint_sources(registry: Registry, endpoint: Optional[str]) -> set[Pair]:
     provider, model = m.group(1), m.group(2)
     if provider == PROVIDER_SLOT:
         return {(p, model) for p in providers_of(registry, model)}
+    if SLOT.search(provider) or SLOT.search(model):   # 선택지가 채우는 자리 — 채운 경로로 따로 본다
+        return set()
     return {(provider, model)}
 
 
 def sources_of(registry: Registry, widget: UserWidget) -> set[Pair]:
-    """위젯 하나(UserWidget 행)의 데이터 API 출처."""
+    """위젯 하나(UserWidget 행)의 데이터 API 출처 — endpoint · 선택지가 채운 endpoint · 옵션의 보조 요청."""
     if widget.provider and widget.model:
         return {(widget.provider, widget.model)}
-    return endpoint_sources(registry, widget.endpoint)
+    out = endpoint_sources(registry, widget.endpoint)
+    for values in choice_values(widget):
+        out |= endpoint_sources(registry, SLOT.sub(lambda m: values.get(m.group(1), m.group(0)), widget.endpoint or ""))
+    for opt in widget.options or []:
+        out |= endpoint_sources(registry, opt.opt_value)
+    return out
+
+
+def choice_values(widget: UserWidget) -> list[dict[str, str]]:
+    """헤더 선택지마다 함께 정해지는 값 ({이름} 자리를 채운다)."""
+    return [dict(parse_qsl(o.option_params, keep_blank_values=True))
+            for p in widget.params or [] for o in p.options or [] if o.option_params]
 
 
 def _collect(registry: Registry, widgets: Iterable[UserWidget]) -> set[Pair]:

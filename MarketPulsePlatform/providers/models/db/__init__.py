@@ -10,6 +10,10 @@
 from MarketPulsePlatform.core.abstract import Provider
 from MarketPulsePlatform.providers.models.db.fx_rate import DbFxRateFetcher
 from MarketPulsePlatform.providers.models.db.index_constituents import DbIndexConstituentsFetcher
+from MarketPulsePlatform.providers.models.db.industry import (
+    DbIndustryCompaniesFetcher, DbIndustryDataFetcher, DbIndustryDatasetsFetcher, DbIndustryListFetcher,
+    DbIndustrySeriesFetcher, DbIndustrySummaryFetcher,
+)
 from MarketPulsePlatform.providers.models.db.institutions import (
     DbFundPerformanceFetcher, DbInstitutionalHoldingsFetcher, DbInstitutionsListFetcher, DbInstitutionsSummaryFetcher,
 )
@@ -26,7 +30,7 @@ from MarketPulsePlatform.providers.models.db.stock_ranking import DbStockRanking
 
 db_provider = Provider(
     name="db",
-    description="MarketPulse 중앙 DB — 배치가 적재한 시세 · 프로필 · 기관 13F · 뉴스 · 퀀트",
+    description="MarketPulse 중앙 DB — 배치가 적재한 시세 · 프로필 · 기관 13F · 뉴스 · 퀀트 · 산업 카탈로그",
     fetcher_dict={
         "IndexConstituents": DbIndexConstituentsFetcher,
         "StockList": DbStockListFetcher,
@@ -44,5 +48,11 @@ db_provider = Provider(
         "NewsEvents": DbNewsEventsFetcher,
         "QuantSnapshot": DbQuantSnapshotFetcher,
         "EquityScreener": DbEquityScreenerFetcher,
+        "IndustryList": DbIndustryListFetcher,
+        "IndustryDatasets": DbIndustryDatasetsFetcher,
+        "IndustrySeries": DbIndustrySeriesFetcher,
+        "IndustryData": DbIndustryDataFetcher,
+        "IndustrySummary": DbIndustrySummaryFetcher,
+        "IndustryCompanies": DbIndustryCompaniesFetcher,
     },
 )

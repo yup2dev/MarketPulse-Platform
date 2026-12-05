@@ -58,6 +58,9 @@ class DbFetcher(Fetcher[Q, R]):
         def extract_data(query, credentials, *, db, **kwargs):   # db = SQLAlchemy 세션, kwargs["user_id"] = 요청한 사용자 (없으면 None)
             return [row_to_dict(r) for r in db.query(TABLE).filter(...)]
 
+      - kwargs["run_model"](provider, model, **params) → 행 — DB 의 정의 표가 어느 모델을 부를지 정할 때만 (산업 데이터셋).
+        이 요청의 키 · 사용자 · 캐시로 등록 모델을 부른다. 위젯 게이트는 보지 않는다 (경로 입구에서 이미 봤다).
+
       - db 세션은 실행기(DbExtractor)가 열고 닫는다. fetcher 는 엔진 · 경로를 모른다 (설정은 app 에).
       - 동기 extract_data 만 쓴다 — 세션을 여는 것부터 닫는 것까지 워커 스레드 하나에서 돈다.
       - 세션 밖으로 ORM 객체를 내보내지 않는다 — dict 로 바꿔 돌려준다.

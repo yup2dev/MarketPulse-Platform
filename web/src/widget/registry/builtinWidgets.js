@@ -14,6 +14,7 @@
  */
 import { normalizeBars, fmtPct, fmtPrice, fmtCompact } from '../engine';
 import { resultsMeta } from '../../common';
+import { cpiDecomposition, laborRows, sentimentRows, yoySeries } from './macroCalc';
 
 // ── 행을 다듬는 함수 ───────────────────────────────────────────────────────────
 //   prepare(rows, options)       응답 직후 — 실시간 시세를 붙이기 전에 행의 모양을 바꾼다
@@ -95,61 +96,67 @@ export const TRANSFORMS = {
       .map((r) => ({ ...r, _label: shortMaturity(r.maturity) })),
   },
 
-  // CPI 구성: 가중치가 있는 항목만 + 가운데 값(헤드라인 YoY)·기준월을 meta 로
+  // CPI 구성: 묶음(InflationDecomposition)의 지수 → 구성요소 가중치 · YoY · 기여도 + 가운데 값(헤드라인 YoY)·기준월을 meta 로
   cpi_breakdown: {
-    apply: (rows, { response }) => {
-      const headline = resultsMeta(response).headline;
-      const date = headline?.date || rows.find((r) => r.date)?.date;
+    apply: (rows) => {
+      const { rows: parts, meta } = cpiDecomposition(rows);
+      const date = meta.headline?.date || parts.find((r) => r.date)?.date;
       return {
-        rows: rows.filter((r) => r.weight != null),
+        rows: parts,
         meta: {
-          center: headline?.yoy != null ? `${Number(headline.yoy).toFixed(2)}%` : null,
+          center: meta.headline?.yoy != null ? `${Number(meta.headline.yoy).toFixed(2)}%` : null,
           asOf: date ? String(date).slice(0, 7) : '',
         },
       };
     },
   },
 
-  // 고용 지표 표(영문 metric·단위) → 이름 · 값 한 줄씩 (시간당 임금은 YoY 를 붙인다)
+  // 고용 지표: 묶음(LaborMarketIndicators) → 이름 · 값 한 줄씩 (시간당 임금은 YoY 를 붙인다)
   labor_summary: {
     apply: (rows) => {
-      const by = Object.fromEntries(rows.map((r) => [r.metric, r]));
+      const by = Object.fromEntries(laborRows(rows).map((r) => [r.metric, r]));
       return LABOR_ROWS
         .filter(([metric]) => by[metric]?.value != null)
         .map(([metric, label, format]) => ({ id: metric, label, value: format(by[metric].value, by) }));
     },
   },
 
-  // 공포·탐욕 합성 지수 행만 남긴다
+  // 공포·탐욕: 묶음(MarketSentiment)의 VIX · 하이일드 · 10년물 → 합성 지수 행만
   fear_greed: {
-    apply: (rows) => rows.filter((r) => r.section === 'Fear & Greed'),
+    apply: (rows) => sentimentRows(rows).filter((r) => r.section === 'Fear & Greed'),
   },
 
-  // 매크로 요약 줄: 물가(주 요청의 results_metadata) + 금리·고용·심리(보조 요청) → 이름 · 값 · 상태
+  // 수준 시계열(GDP 등) → 전년 같은 때 대비 % — 고른 기간(period '10y')만 남긴다 (요청은 1년 더 받는다)
+  yoy_series: {
+    apply: (rows, { params }) => yoySeries(rows, 'value', Number(/^(\d+)y$/.exec(String(params?.period || ''))?.[1]) || null),
+  },
+
+  // 매크로 요약 줄: 물가(주 요청) + 금리·고용·심리(보조 요청) → 이름 · 값 · 상태
   macro_kpis: {
-    apply: (_rows, { response, extra }) => {
-      const md = resultsMeta(response);
+    apply: (rows, { extra }) => {
+      const md = cpiDecomposition(rows).meta;
       const yieldOf = (years) => (extra.yields || []).map(yieldPoint).find((r) => r.years === years)?.value;
       const metric = (list, name) => (list || []).find((r) => r.metric === name);
       const pct = (v, digits = 2) => fmtPct(v, digits, { sign: false, empty: null });
-      const vix = metric(extra.sentiment, 'VIX');
-      const fg = (extra.sentiment || []).find((r) => r.section === 'Fear & Greed');
+      const sentiment = sentimentRows(extra.sentiment);
+      const vix = metric(sentiment, 'VIX');
+      const fg = sentiment.find((r) => r.section === 'Fear & Greed');
       return [
         ['us10y', '미국 10년물', pct(yieldOf(10))],
         ['us2y', '2년물', pct(yieldOf(2))],
         ['cpi', 'CPI', pct(md.headline?.yoy)],
         ['core', '근원 CPI', pct(md.core?.yoy)],
-        ['u3', '실업률', pct(metric(extra.labor, 'U3 Rate')?.value, 1)],
+        ['u3', '실업률', pct(metric(laborRows(extra.labor), 'U3 Rate')?.value, 1)],
         ['vix', 'VIX', vix?.value != null ? Number(vix.value).toFixed(2) : null, VIX_NOTE[vix?.status]],
         ['fg', 'Fear & Greed', fg?.value != null ? Number(fg.value).toFixed(1) : null, FG_NOTE[fg?.status]],
       ].filter(([, , value]) => value != null).map(([id, label, value, note]) => ({ id, label, value, note }));
     },
   },
 
-  // 종목 요약 줄 — 값은 서버(/stock/summary: 52주 고저 · 연 변동성 · 최근 배당)가 계산. 가격 · 등락은 실시간 시세로 덮는다
+  // 종목 요약 줄 — 시세(주 요청) + 지표 · 1년 봉 · 배당(보조 요청)으로 52주 고저 · 연 변동성 · 최근 배당. 가격 · 등락은 실시간 시세로 덮는다
   stock_kpis: {
-    apply: (rows, { symbol, quotes }) => {
-      const m = (Array.isArray(rows) ? rows[0] : rows) || {};
+    apply: (rows, { symbol, quotes, extra }) => {
+      const m = stockSummary((Array.isArray(rows) ? rows[0] : rows) || {}, extra || {});
       const live = quotes?.[String(symbol || '').toUpperCase()] || {};
       const price = live.price ?? m.price;
       const pct = live.change_percent ?? m.change_percent;
@@ -516,6 +523,34 @@ function timeAgo(iso) {
 }
 
 /** Mp CompanyFilings(form_type · url) → 화면의 report_type · report_url */
+/** 시세 한 행 + 보조 요청(metrics · history · dividends) → 요약 값 (index_analyzer compare.summary_from 과 같다) */
+function stockSummary(q, extra) {
+  const m = (extra.metrics || [])[0] || {};
+  const closes = normalizeBars(extra.history).map((b) => Number(b.close)).filter((v) => v > 0);
+  const divs = (extra.dividends || []).filter((d) => d.amount != null)
+    .sort((a, b) => String(a.ex_dividend_date ?? a.date).localeCompare(String(b.ex_dividend_date ?? b.date)));
+  const pick = (...vals) => vals.find((v) => v != null) ?? null;
+  return {
+    name: q.name, currency: q.currency,
+    price: q.last_price ?? q.price, change_percent: q.change_percent,
+    week_52_high: pick(m.week_52_high, q.year_high, closes.length ? Math.max(...closes) : null),
+    week_52_low: pick(m.week_52_low, q.year_low, closes.length ? Math.min(...closes) : null),
+    beta: m.beta ?? null,
+    volatility: annualVolatility(closes),
+    last_dividend: divs.length ? divs[divs.length - 1].amount : null,
+    market_cap: pick(m.market_cap, q.market_cap),
+  };
+}
+
+/** 일간 로그수익률 표준편차 × √252 (%) — 수익률이 20개 미만이면 null */
+function annualVolatility(closes) {
+  const rets = closes.slice(1).map((c, i) => Math.log(c / closes[i]));
+  if (rets.length < 20) return null;
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+  const variance = rets.reduce((a, r) => a + (r - mean) ** 2, 0) / (rets.length - 1);
+  return Math.sqrt(variance) * Math.sqrt(252) * 100;
+}
+
 const filing = (f) => ({ ...f, report_type: f.report_type ?? f.form_type, report_url: f.report_url ?? f.url });
 
 /** Mp YieldCurve(rate · maturity_years) → value · years */

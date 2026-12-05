@@ -2,14 +2,16 @@
 
     ServerExtractor  이 프로세스에서 fetcher.run_extract
     LocalExtractor   그 사용자 PC 의 Fetcher(exe)로 위임 — 통로(LocalBridge)는 app.realtime 이 꽂는다
-    DbExtractor      DB 세션을 열어 fetcher.extract_data(db=세션) — 세션 공장은 app.db 가 꽂는다
+    DbExtractor      DB 세션을 열어 fetcher.extract_data(db=세션, run_model=…) — 세션 공장은 app.db 가 꽂는다
+                     run_model(provider, model, **params) → 행: 등록된 다른 모델을 이 요청의 키 · 사용자 · 캐시로 (DB 의 정의 표가
+                     어느 모델을 부를지 정하는 조회 — 산업 데이터셋 같은 것)
 
 통로 · 세션이 아직 꽂히지 않았으면 503 (fetcher_offline · db_unavailable). 다른 곳에서 대신 실행하지 않는다 —
 local 로 선언한 조회는 서버에서 돌면 안 되는 조회이기 때문이다.
 """
 import asyncio
 from dataclasses import dataclass, field
-from typing import Any, Callable, ContextManager, Optional, Protocol
+from typing import Any, Awaitable, Callable, ContextManager, Optional, Protocol
 
 from MarketPulsePlatform.core.abstract.fetcher import ExtractMode, Fetcher, Target
 from MarketPulsePlatform.core.abstract.models import QueryParams
@@ -28,6 +30,8 @@ class ExtractRequest:
     user_id: Optional[str] = None
     #: async 면 aextract_data 를, sync 면 extract_data 를 먼저 (server target 에서만 의미가 있다)
     mode: ExtractMode = "async"
+    #: 다른 모델 조회 (provider, model, params) → 응답 — 실행기가 이 요청의 키(거르기 전) · 사용자로 채운다
+    run: Optional[Callable[[str, str, dict[str, Any]], Awaitable[Any]]] = None
 
 
 class Extractor(Protocol):
@@ -78,9 +82,18 @@ class DbExtractor:
         if factory is None:
             raise ServiceUnavailableError("DB 가 연결되지 않았습니다.", code="db_unavailable", provider=req.provider, model=req.model)
 
+        loop = asyncio.get_running_loop()
+
+        def run_model(provider: str, model: str, **params: Any) -> list[dict[str, Any]]:
+            """워커 스레드에서 다른 모델을 부른다 — 이벤트 루프로 넘겨 끝날 때까지 기다린다."""
+            if req.run is None:
+                raise ServiceUnavailableError("다른 모델을 부를 실행기가 없습니다.", code="db_unavailable", provider=req.provider, model=req.model)
+            res = asyncio.run_coroutine_threadsafe(req.run(provider, model, params), loop).result()
+            return res.to_records()
+
         def work() -> Any:
             with factory() as db:
-                return req.fetcher.extract_data(req.query, req.credentials, db=db, user_id=req.user_id)
+                return req.fetcher.extract_data(req.query, req.credentials, db=db, user_id=req.user_id, run_model=run_model)
 
         return await asyncio.to_thread(work)
 

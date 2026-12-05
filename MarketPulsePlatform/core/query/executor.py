@@ -84,6 +84,7 @@ class QueryExecutor:
             credentials=self.filter_credentials(provider, credentials),
             user_id=user_id,
             mode=mode,
+            run=lambda p, m, kw: self.execute(p, m, kw, credentials, user_id=user_id),
         )
         ttl = self.cache_policy.ttl(self.registry.get(provider), fetcher)
         if ttl is None:

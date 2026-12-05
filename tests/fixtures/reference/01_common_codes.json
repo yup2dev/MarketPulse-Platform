@@ -110,6 +110,7 @@
  {"code_group": "TRANSFORM", "code": "quant_models", "name": "퀀트 모델 표 — 예측 모델 먼저, 융합은 아래", "attr": null, "sort_seq": 320, "use_yn": "Y"},
  {"code_group": "TRANSFORM", "code": "quant_returns", "name": "퀀트 팩터 성과 — 고른 전략의 합성 + 전략 팩터 계열", "attr": null, "sort_seq": 330, "use_yn": "Y"},
  {"code_group": "TRANSFORM", "code": "quant_ranking", "name": "퀀트 이번 달 순위 — 전략 점수 순 · 상위 N 매수", "attr": null, "sort_seq": 340, "use_yn": "Y"},
+ {"code_group": "TRANSFORM", "code": "yoy_series", "name": "수준 시계열 → 전년 대비 % (고른 기간만)", "attr": null, "sort_seq": 350, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "watchlist_tickers", "name": "내 관심 종목이 들어 있는 행만", "attr": null, "sort_seq": 10, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "feed_news", "name": "뉴스 · 공시 목록에서 뉴스만", "attr": null, "sort_seq": 20, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "feed_filings", "name": "뉴스 · 공시 목록에서 공시만", "attr": null, "sort_seq": 30, "use_yn": "Y"},
