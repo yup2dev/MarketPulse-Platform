@@ -193,7 +193,7 @@ providers/process_models/stock/price_performance.py  PricePerformanceData       
 | 대상 | 무엇이 | 어떻게 |
 |---|---|---|
 | API 서버 (AWS Lightsail `/opt/marketpulse`) | `.github/workflows/deploy-backend.yml` | 테스트(`test.yml`) 통과 → 이미지 빌드 → `ghcr.io/yup2dev/marketpulse-platform:<sha>` → SSH 로 `docker compose` 의 app 만 교체 |
-| 화면 (Vercel `frontend`, finance.dns-co.kr) | Vercel Git 연동 | 루트 폴더 `web`, `npm run build`. `VITE_API_URL` 은 Vercel 환경 변수 |
+| 화면 (Vercel `frontend`, finance.dns-co.kr) | Vercel Git 연동 (yup2dev 계정의 Vercel GitHub 앱) | main push → 운영, 다른 브랜치 → 미리보기. 루트 폴더 `web`, `npm run build`. `VITE_API_URL` 은 Vercel 환경 변수 |
 
 - 서버 배포는 `MarketPulsePlatform/**` · `pyproject.toml` · `Dockerfile` · `docker-compose.yml` 이 바뀐 push 에서만 돈다. 손으로는 Actions → Deploy Backend → Run workflow.
 - 바꾸기 전에 DB 를 `data/marketpulse.db.bak-deploy-<시각>` 으로 백업한다 (최근 2개). 2분 안에 `/health` 가 안 되면 이전 compose · 이미지로 되돌리고 실패로 끝난다.
