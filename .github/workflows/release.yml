@@ -55,6 +55,15 @@ jobs:
           curl -fs -X POST http://127.0.0.1:8765/shutdown -H "Origin: https://finance.dns-co.kr" -H "X-MarketPulse-Control: 1"
           cat fetcher.log
 
+      # 태그 없이 돌린 빌드(workflow_dispatch)는 Release 대신 Actions artifact 로 남긴다
+      - name: Keep build
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarketPulseFetcher-${{ steps.ver.outputs.version }}
+          path: dist/MarketPulseFetcher.exe
+          retention-days: 7
+
       - name: Publish release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
