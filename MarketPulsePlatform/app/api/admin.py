@@ -3,6 +3,7 @@
     POST   /api/admin/widget-types                      위젯 종류 추가 (설정 화면 '보여 줄 위젯' 목록)
     PUT    /api/admin/widget-types/{type_code}          이름 · 그리는 방식 · 사용 여부 · 순서
     DELETE /api/admin/widget-types/{type_code}          쓰는 위젯이 있으면 409
+    PUT    /api/admin/widget-layout                     화면 · 탭의 기본 배치 (대시보드 밖 화면은 이 배치로 고정)
     POST   /api/admin/data-catalog/sync                 데이터 카탈로그를 Fetcher 등록 정보와 다시 맞춤
     GET    /api/admin/data-catalog/broken-widgets       빠진 API · 필드 · 파라미터를 쓰는 위젯
     DELETE /api/admin/cache/{prefix}                    캐시 키 접두사 단위로 비운다 (Redis 를 쓸 때만)
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from MarketPulsePlatform.app.deps import get_db, get_executor, get_registry, require_admin
 from MarketPulsePlatform.app.services import data_catalog
 from MarketPulsePlatform.app.services.user_widget_service import (
-    UserWidgetError, WidgetTypeInUse, WidgetTypeService, renderer_kinds,
+    BuiltinWidgetService, UserWidgetError, WidgetTypeInUse, WidgetTypeService, renderer_kinds,
 )
 from MarketPulsePlatform.app.services.widget_sources import invalidate
 from MarketPulsePlatform.core import InvalidParamsError, MpError, NotFoundError
@@ -39,6 +40,20 @@ class WidgetTypeUpdate(BaseModel):
     renderer: Optional[str] = None
     use_yn: Optional[str] = None
     sort_seq: Optional[int] = None
+
+
+class LayoutItem(BaseModel):
+    widget_id: str = Field(..., max_length=50)
+    x: int = Field(..., ge=0, le=24)
+    y: int = Field(..., ge=0)
+    w: int = Field(..., ge=1, le=24)
+    h: int = Field(..., ge=1)
+
+
+class WidgetLayout(BaseModel):
+    screen: str = Field(..., max_length=50)
+    tab: str = Field("", max_length=50)
+    widgets: list[LayoutItem]
 
 
 def _bad(exc: UserWidgetError) -> InvalidParamsError:
@@ -73,6 +88,14 @@ def delete_widget_type(type_code: str, db: Session = Depends(get_db)) -> Respons
     if not found:
         raise NotFoundError("Widget type not found")
     return Response(status_code=204)
+
+
+@router.put("/widget-layout", summary="화면 기본 배치 저장")
+def set_widget_layout(body: WidgetLayout, db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        return BuiltinWidgetService.set_layout(db, body.screen, body.tab, [w.model_dump() for w in body.widgets])
+    except UserWidgetError as e:
+        raise InvalidParamsError(str(e), status_code=400, code="widget_layout_invalid") from None
 
 
 @router.post("/data-catalog/sync", summary="데이터 카탈로그 동기화")

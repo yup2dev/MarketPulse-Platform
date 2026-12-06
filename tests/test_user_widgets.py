@@ -112,6 +112,28 @@ def test_admin_widget_types_and_broken_widgets(client, login):
     assert broken["synced"] is True and gone["problems"][0]["level"] == "error"
 
 
+def test_admin_sets_screen_layout(client, login):
+    """대시보드 밖 화면의 기본 배치는 관리자가 DB 에 저장한다 — 빠진 위젯은 자리만 지우고, 다른 탭 위젯은 옮겨 온다."""
+    admin, user = login("boss@example.com", admin=True), login()
+    add_builtin("a1")
+    add_builtin("a2")
+    add_builtin("a3", screen="/stock")
+    with deps.get_app_sessions()() as db:
+        db.add(UserWidgetScreen(widget_id="a3", screen="/macro", tab="global", pos_x=0, pos_y=0, pos_w=6, pos_h=4))
+        db.commit()
+    body = {"screen": "/macro", "tab": "overview",
+            "widgets": [{"widget_id": "a2", "x": 0, "y": 0, "w": 12, "h": 5}, {"widget_id": "a3", "x": 0, "y": 5, "w": 6, "h": 4}]}
+    assert client.put("/api/admin/widget-layout", json=body, headers=user).status_code == 403
+    assert client.put("/api/admin/widget-layout", json=body, headers=admin).json()["widgets"] == 2
+    builtin = {w["widget_id"]: w["screens"] for w in client.get("/api/user-widgets/builtin", headers=user).json()["widgets"]}
+    assert builtin["a1"] == [{"screen": "/macro", "tab": None, "x": None, "y": None, "w": None, "h": None}]
+    assert builtin["a2"] == [{"screen": "/macro", "tab": "overview", "x": 0, "y": 0, "w": 12, "h": 5}]
+    assert {"screen": "/macro", "tab": "overview", "x": 0, "y": 5, "w": 6, "h": 4} in builtin["a3"]
+    assert any(s["screen"] == "/stock" for s in builtin["a3"])
+    bad = {**body, "widgets": [{"widget_id": "nope", "x": 0, "y": 0, "w": 1, "h": 1}]}
+    assert code(client.put("/api/admin/widget-layout", json=bad, headers=admin)) == "widget_layout_invalid"
+
+
 def test_menu_hierarchy(client, login):
     """메뉴 = 화면 — 시드 메뉴의 주소가 화면 주소, 2단계가 탭. admin 메뉴는 관리자에게만."""
     with deps.get_app_sessions()() as db:

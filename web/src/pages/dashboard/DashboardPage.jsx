@@ -85,6 +85,11 @@ function DashboardScreen({ pathname, config, menus }) {
 
   const categories = config.categories;
   const isDashboard = pathname === '/';
+  // 대시보드 밖 화면은 위젯 배치가 고정 — 관리자만 고친다 (DashboardPane). 나누기도 대시보드에서만
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
+  const canEditWidgets = isDashboard || isAdmin;
+  const single = (tree) => (isDashboard ? tree
+    : { type: 'pane', id: 'root', sectionId: findPane(tree, findFirstPaneId(tree))?.sectionId || defaultSection });
 
   // ?tab= — 헤더 메뉴의 하위 메뉴가 붙인다. 이 화면에 없는 탭은 무시.
   const tabParam = [searchParams.get('tab')].find((t) => t && categories.some((c) => c.id === t)) || null;
@@ -149,7 +154,7 @@ function DashboardScreen({ pathname, config, menus }) {
   }, [activeWorkspace]);
 
   const [splitTree, setSplitTree] = useState(() =>
-    withTab(loadSplitTree(pathname, defaultSection, null), tabParam),
+    withTab(single(loadSplitTree(pathname, defaultSection, null)), tabParam),
   );
 
   // When active workspace changes, reload split tree (backend first, then local)
@@ -182,7 +187,7 @@ function DashboardScreen({ pathname, config, menus }) {
   // Reload tree when page changes (not workspace — handled by workspace effect above)
   useEffect(() => {
     if (!isDashboard) {
-      setSplitTree(withTab(loadSplitTree(pathname, defaultSection, null), tabParam));
+      setSplitTree(withTab(single(loadSplitTree(pathname, defaultSection, null)), tabParam));
     }
   }, [pathname]);
 
@@ -378,13 +383,13 @@ function DashboardScreen({ pathname, config, menus }) {
                 />
               )}
 
-              <button
+              {canEditWidgets && <button
                 onClick={() => openWidgetMenu(firstPaneId)}
                 className="flex items-center gap-1 px-2 py-1 text-xs text-gray-400 hover:text-white hover:bg-gray-800 rounded border border-gray-700 transition-colors"
               >
                 <Plus size={12} />
                 Widget
-              </button>
+              </button>}
             </div>
           </div>
         </div>

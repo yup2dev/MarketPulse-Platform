@@ -100,6 +100,8 @@ export const widgetTypesAPI = {
   create: (data)       => apiClient.post(`${API_BASE}/admin/widget-types`, data),
   update: (code, data) => apiClient.put(`${API_BASE}/admin/widget-types/${encodeURIComponent(code)}`, data),
   delete: (code)       => apiClient.del(`${API_BASE}/admin/widget-types/${encodeURIComponent(code)}`),
+  // 화면 · 탭의 기본 배치 — 대시보드 밖 화면은 모든 사용자에게 이 배치로 고정돼 보인다
+  setLayout: (screen, tab, widgets) => apiClient.put(`${API_BASE}/admin/widget-layout`, { screen, tab, widgets }),
 };
 
 // (provider, model) 의 파라미터 폼 스펙 + 응답 필드. 스키마는 코드에 박혀 있어 세션 동안 안 바뀐다.

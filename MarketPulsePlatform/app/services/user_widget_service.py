@@ -538,6 +538,33 @@ class BuiltinWidgetService:
         rows = BuiltinWidgetService._rows(db)
         return [_builtin_dict(w) for w in rows if w.use_yn == "Y"]
 
+    @staticmethod
+    def set_layout(db: Session, screen: str, tab: str, items: List[dict]) -> dict:
+        """화면 · 탭의 기본 배치를 통째로 바꾼다 (관리자) — 대시보드 밖 화면은 모두 이 배치로 고정돼 보인다.
+
+        items = [{widget_id, x, y, w, h}] — 기본 제공 위젯만. 같은 화면의 다른 탭에 있던 위젯은 이 탭으로 옮겨 오고,
+        이 탭에 있었는데 빠진 위젯은 자리만 지운다 (화면 등록 행은 남겨 위젯 메뉴에는 계속 나온다).
+        """
+        if not screen or screen == ALL_SCREENS:
+            raise UserWidgetError("screen is required")
+        known = {w.widget_id for w in BuiltinWidgetService._rows(db)}
+        picked: Dict[str, dict] = {}
+        for it in items:
+            wid = it.get("widget_id")
+            if wid not in known:
+                raise UserWidgetError(f"not a builtin widget: {wid}")
+            picked.setdefault(wid, it)          # 한 화면에 같은 위젯은 한 자리
+        rows = {r.widget_id: r for r in db.query(UserWidgetScreen).filter(UserWidgetScreen.screen == screen)}
+        for r in rows.values():
+            if r.tab == tab and r.widget_id not in picked:
+                r.tab = r.pos_x = r.pos_y = r.pos_w = r.pos_h = None
+        for wid, it in picked.items():
+            r = rows.get(wid) or UserWidgetScreen(widget_id=wid, screen=screen)
+            r.tab, r.pos_x, r.pos_y, r.pos_w, r.pos_h = tab, int(it["x"]), int(it["y"]), int(it["w"]), int(it["h"])
+            db.add(r)
+        db.commit()
+        return {"screen": screen, "tab": tab, "widgets": len(picked)}
+
 
 # ── 화면 단위 파라미터 그룹 ─────────────────────────────────
 

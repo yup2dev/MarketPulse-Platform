@@ -5,6 +5,7 @@ import WidgetRenderer from '../../widget/render/WidgetRenderer';
 import useAuthStore from '../../store/authStore';
 import useUserWidgetStore from '../../store/userWidgetStore';
 import { builtinDefaultWidgets } from '../../widget/registry/builtinWidgets';
+import { widgetTypesAPI } from '../../common/api/endpoints';
 
 export default function DashboardPane({
   paneId,
@@ -50,6 +51,25 @@ export default function DashboardPane({
   );
   const gridReady = defsLoaded || !isAuthenticated;
 
+  // 대시보드 밖 화면은 DB 배치로 고정 — 관리자만 옮기고 바꿀 수 있고, 바꾸면 곧바로 모두의 배치가 된다
+  const fixed = pathname !== '/';
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
+  const canEdit = !fixed || isAdmin;
+  const reloadDefs = useUserWidgetStore((s) => s.load);
+  const [layoutError, setLayoutError] = useState(null);
+  const saveSharedLayout = useCallback(async (widgets) => {
+    const ids = new Set((builtin || []).map((d) => d.widget_id));
+    const items = widgets.filter((w) => ids.has(w.type))
+      .map((w) => ({ widget_id: w.type, x: w.x ?? 0, y: w.y ?? 0, w: w.w, h: w.h }));
+    try {
+      await widgetTypesAPI.setLayout(pathname, activeCategory?.id || '', items);
+      setLayoutError(null);
+    } catch (e) {
+      setLayoutError(e?.message || '배치를 저장하지 못했어요');
+    }
+    reloadDefs(true);   // 저장된 배치(또는 실패 시 원래 배치)로 다시 그린다
+  }, [builtin, pathname, activeCategory?.id, reloadDefs]);
+
   const [tabMenu, setTabMenu] = useState(null);
   const [bgMenu, setBgMenu] = useState(null);
 
@@ -80,6 +100,7 @@ export default function DashboardPane({
   }, []);
 
   const handleBgContext = useCallback((e) => {
+    if (fixed && !canEdit) return;
     if (
       e.target.closest(
         'button, a, input, select, textarea, [role="button"], .react-grid-item, .no-context-menu',
@@ -88,7 +109,7 @@ export default function DashboardPane({
       return;
     e.preventDefault();
     setBgMenu({ x: e.clientX, y: e.clientY });
-  }, []);
+  }, [fixed, canEdit]);
 
   return (
     <div
@@ -103,7 +124,7 @@ export default function DashboardPane({
               <button
                 key={cat.id}
                 onClick={() => onSectionChange(paneId, cat.id)}
-                onContextMenu={(e) => handleTabContext(e, cat.id)}
+                onContextMenu={fixed ? undefined : (e) => handleTabContext(e, cat.id)}
                 className={`relative px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   sectionId === cat.id
                     ? 'text-white'
@@ -131,10 +152,16 @@ export default function DashboardPane({
 
       {/* ── Grid ────────────────────────────────────────────────────── */}
       <div className="flex-1 overflow-auto min-h-0">
+        {layoutError && (
+          <div className="px-3 py-1 text-xs text-red-400">{layoutError}</div>
+        )}
         {gridReady && <DashboardGrid
           key={screenKey}
           screen={screenKey}
           defaultWidgets={isEmpty ? [] : defaultWidgets}
+          shared={fixed}
+          editable={canEdit}
+          onSharedChange={fixed && canEdit ? saveSharedLayout : undefined}
           onAddWidgetReady={(fn) => registerAddWidget?.(paneId, fn)}
           renderWidget={(widgetCfg, onRemoveWidget) => (
             <WidgetRenderer
@@ -220,6 +247,7 @@ export default function DashboardPane({
               <Plus size={14} className="text-cyan-400" />
               Add Widget
             </button>
+            {!fixed && (<>
             <div className="border-t border-gray-800 my-1" />
             <button
               onClick={() => {
@@ -241,6 +269,7 @@ export default function DashboardPane({
               <Rows2 size={14} className="text-cyan-400" />
               Split Down
             </button>
+            </>)}
             {canClose && (
               <>
                 <div className="border-t border-gray-800 my-1" />

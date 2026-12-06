@@ -78,22 +78,45 @@ function load(screen, defaults) {
   return next;
 }
 
+/**
+ * shared   배치를 브라우저에 두지 않고 defaultWidgets(DB 의 화면 배치) 그대로 쓴다 — 대시보드 밖 화면.
+ *          바꾼 배치는 onSharedChange(위젯 목록)로 넘긴다 (관리자가 DB 에 저장 → 정의를 다시 받으면 defaultWidgets 가 바뀐다)
+ * editable 옮기기 · 크기 · 닫기 · 추가. false 면 고정
+ */
 export default function DashboardGrid({
   screen,
   defaultWidgets = [],
   renderWidget,
   onAddWidgetReady,
+  shared = false,
+  editable = true,
+  onSharedChange,
   className = '',
   children,
 }) {
-  const [widgets, setWidgets] = useState(() => load(screen, defaultWidgets));
+  const [widgets, setWidgets] = useState(() => (shared ? defaultWidgets : load(screen, defaultWidgets)));
+  const widgetsRef = useRef(widgets);
+  widgetsRef.current = widgets;
   const containerRef = useRef(null);
   const [containerWidth, setContainerWidth] = useState(0);
 
-  // If screen changes (tab switch), reload from storage
+  // If screen changes (tab switch), reload from storage — 공유 배치는 정의가 바뀔 때마다 그대로 따른다
   useEffect(() => {
-    setWidgets(load(screen, defaultWidgets));
+    if (!shared) setWidgets(load(screen, defaultWidgets));
   }, [screen]);
+  useEffect(() => {
+    if (shared) setWidgets(defaultWidgets);
+  }, [shared, defaultWidgets]);
+
+  const sharedChange = useCallback((next) => onSharedChange?.(next), [onSharedChange]);
+  const placed = (list, layout) => list.map((w) => {
+    const pos = layout.find((l) => l.i === w.id);
+    return pos ? { ...w, x: pos.x, y: pos.y, w: pos.w, h: pos.h } : w;
+  });
+  // 공유 배치는 사용자가 놓은 순간에만 넘긴다 (onLayoutChange 는 처음 그릴 때도 불린다)
+  const onUserMove = useCallback((layout) => {
+    if (shared) sharedChange(placed(widgetsRef.current, layout));
+  }, [shared, sharedChange]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -130,20 +153,21 @@ export default function DashboardGrid({
         const pos = newLayout.find(l => l.i === w.id);
         return pos ? { ...w, x: pos.x, y: pos.y, w: pos.w, h: pos.h } : w;
       });
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => save(screen, next), 500);
+      if (!shared) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = setTimeout(() => save(screen, next), 500);
+      }
       return next;
     });
-  }, [screen]);
+  }, [screen, shared]);
 
   const removeWidget = useCallback((id) => {
-    setWidgets(prev => {
-      const next = prev.filter(w => w.id !== id);
-      save(screen, next);
-      clearWidgetState(`${screen}:${id}`);
-      return next;
-    });
-  }, [screen]);
+    const next = widgetsRef.current.filter(w => w.id !== id);
+    setWidgets(next);
+    clearWidgetState(`${screen}:${id}`);
+    if (shared) sharedChange(next);
+    else save(screen, next);
+  }, [screen, shared, sharedChange]);
 
   const addWidget = useCallback((widgetDef) => {
     const newWidget = {
@@ -156,12 +180,13 @@ export default function DashboardGrid({
       h:      widgetSize(widgetDef.id, widgetDef.defaultSize).h,
       config: { ...widgetDef.defaultConfig },
     };
-    setWidgets(prev => {
-      const next = [...prev, newWidget];
-      save(screen, next);
-      return next;
-    });
-  }, [screen]);
+    // 공유 배치는 맨 아래에 놓는다 (Infinity 는 저장할 수 없다)
+    const bottom = Math.max(0, ...widgetsRef.current.map((w) => (w.y ?? 0) + (w.h ?? 1)));
+    const next = [...widgetsRef.current, shared ? { ...newWidget, y: bottom } : newWidget];
+    setWidgets(next);
+    if (shared) sharedChange(next);
+    else save(screen, next);
+  }, [screen, shared, sharedChange]);
 
   useEffect(() => {
     onAddWidgetReady?.(addWidget);
@@ -182,9 +207,11 @@ export default function DashboardGrid({
           containerPadding={[8, 8]}
           onLayoutChange={onLayoutChange}
           draggableHandle=".drag-handle-area, .drag-handle"
-          resizeHandles={['se']}
-          isDraggable
-          isResizable
+          resizeHandles={editable ? ['se'] : []}
+          isDraggable={editable}
+          isResizable={editable}
+          onDragStop={onUserMove}
+          onResizeStop={onUserMove}
           compactType="vertical"
           useCSSTransforms
         >
@@ -193,7 +220,7 @@ export default function DashboardGrid({
               {/* 위젯이 고른 티커·기간 등을 인스턴스별로 기억 — 탭·화면을 옮겨 다시 mount 돼도 유지 */}
               <WidgetInstanceContext.Provider value={`${screen}:${w.id}`}>
                 {renderWidget
-                  ? renderWidget(w, () => removeWidget(w.id), addWidget)
+                  ? renderWidget(w, editable ? () => removeWidget(w.id) : undefined, addWidget)
                   : children}
               </WidgetInstanceContext.Provider>
             </div>
