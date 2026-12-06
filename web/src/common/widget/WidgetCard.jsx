@@ -1,12 +1,13 @@
 /**
  * WidgetCard — 리디자인 시안의 위젯 껍데기 (40px 헤더 + 본문).
  *
- *   [⠿] [탭][탭] ……………… 출처  [actions]  ✕
+ *   [⠿] [탭][탭] ……………… 출처  [actions]  ⟳ ✕
  *
  * - 제목 자리에 탭이 온다 (탭이 하나면 그게 제목). 탭을 고르는 건 위젯 몫이다.
  * - actions: 정렬·봉 간격 같은 헤더 오른쪽 컨트롤 → <HeaderSeg> 를 넘긴다.
  * - source 는 필수 — 헤더 오른쪽에 작게 붙는다 (tests/test_widget_sources.py 가 확인).
- * - bare: 머리줄 없이 한 줄 —  [⠿] 본문 ……… 출처 ✕  (요약 줄처럼 본문이 한 줄인 패널)
+ * - bare: 머리줄 없이 한 줄 —  [⠿] 본문 ……… 출처 ⟳ ✕  (요약 줄처럼 본문이 한 줄인 패널)
+ * - ⟳: onRefresh, 없으면 공통 새로고침 (WidgetRefresh — 위젯을 다시 불러온다).
  * - state: 데이터를 못 보여 줄 때 { kind, … } 를 넘기면 본문 대신 WidgetState 를 그린다.
  * - 색은 index.css 의 --mp-* 토큰만 쓴다 → 라이트 테마가 그대로 따라온다.
  *
@@ -14,6 +15,7 @@
  */
 import { X } from 'lucide-react';
 import { WidgetState, sourceLabels } from '.';
+import { RefreshButton, useWidgetRefresh } from './WidgetRefresh';
 
 /** 헤더 오른쪽의 한 줄짜리 선택 (정렬 기준·봉 간격) */
 export function HeaderSeg({ value, options, onChange, ariaLabel }) {
@@ -51,6 +53,7 @@ export default function WidgetCard({
   live = false,         // 실시간 표시 점
   actions,
   onRemove,
+  onRefresh,            // ⟳ — 없으면 공통 새로고침
   loading = false,
   state,                // { kind, message, provider, onRetry }
   onRetry,
@@ -59,13 +62,15 @@ export default function WidgetCard({
   highlight = false,    // 강조 테두리 (퀀트 워크플로에서 고른 단계의 패널)
   children,
 }) {
+  const scopeRefresh = useWidgetRefresh();
+  const refresh = onRefresh || scopeRefresh;
   const items = tabs?.length ? tabs : [{ id: '_', label: title }];
   const current = activeTab ?? items[0].id;
   const caption = [sourceInActions ? null : sourceLabels(source).join(' · '), sourceNote].filter(Boolean).join(' · ');
 
   let body;
   if (loading) body = <WidgetState kind="loading" />;
-  else if (state) body = <WidgetState {...state} onRetry={state.onRetry ?? onRetry} compact />;
+  else if (state) body = <WidgetState {...state} onRetry={state.onRetry ?? onRetry ?? refresh} compact />;
   else body = children;
 
   const captionEl = (caption || live) && (
@@ -76,6 +81,13 @@ export default function WidgetCard({
       {live && <span className="w-1.5 h-1.5 rounded-full bg-[var(--mp-live)] flex-shrink-0" aria-hidden="true" />}
       <span className="truncate">{live ? ['실시간', caption].filter(Boolean).join(' · ') : caption}</span>
     </span>
+  );
+  const refreshEl = (
+    <RefreshButton
+      onClick={refresh}
+      spinning={loading}
+      className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 text-[var(--mp-muted)] hover:bg-[var(--mp-raised)] hover:text-[var(--mp-text)] transition-colors disabled:opacity-50"
+    />
   );
   const closeEl = onRemove && (
     <button
@@ -99,6 +111,7 @@ export default function WidgetCard({
         <div className="flex-1 min-w-0 h-full overflow-hidden relative">{body}</div>
         {captionEl}
         <div className="flex items-center gap-1.5 flex-shrink-0" onMouseDown={(e) => e.stopPropagation()}>{actions}</div>
+        {refreshEl}
         {closeEl}
       </section>
     );
@@ -145,6 +158,7 @@ export default function WidgetCard({
         {/* 오른쪽: 컨트롤 · 닫기 */}
         <div className="flex items-center gap-1.5 flex-shrink-0" onMouseDown={(e) => e.stopPropagation()}>
           {actions}
+          {refreshEl}
           {closeEl}
         </div>
       </div>

@@ -79,6 +79,11 @@ function limited(task) {
   });
 }
 
+/** 위젯 새로고침(⟳) — 다음 요청은 캐시를 거치지 않고 새로 나간다 */
+export function clearRequestCache() {
+  cache.clear();
+}
+
 /** 같은 경로는 TTL 동안 한 번만 나간다 (진행 중인 요청도 공유) */
 export function cachedRequest(path) {
   const hit = cache.get(path);

@@ -5,6 +5,8 @@
  *
  *   [⠿][아이콘] 제목 · titleSuffix  [심볼]  ……  [기간][headerExtra][보기][provider][Run] ⟳ ⋯ ✕
  *
+ * - ⟳: 위젯의 onRefresh, 없으면 공통 새로고침 (WidgetRefresh — 위젯을 다시 불러온다).
+ *
  * - 보기(view): 표/선/막대… 를 하나의 드롭다운으로 고른다 (viewOptions). 예전의
  *   차트/표 토글 + 차트형 아이콘 6개를 대신한다.
  * - ⋯ 메뉴: 내보내기·위젯 연동처럼 자주 안 쓰는 동작.
@@ -13,11 +15,12 @@
  * - 위젯 폭이 좁으면(COMPACT_WIDTH) 보기·provider 선택을 ⋯ 메뉴 안으로 접는다.
  */
 import { useState, useRef, useEffect } from 'react';
-import { GripVertical, X, RefreshCw, ChevronDown, Search, Database, FileDown, FileSpreadsheet, Image, Link2, Link2Off, Play, Check } from 'lucide-react';
+import { GripVertical, X, ChevronDown, Search, Database, FileDown, FileSpreadsheet, Image, Link2, Link2Off, Play, Check } from 'lucide-react';
 import { apiClient, API_BASE } from '..';
 import { downloadCSV, downloadExcel, downloadChartPNG, makeFilename } from '../util/exportUtils';
 import { useWidgetSync } from '../../contexts/WidgetSyncContext';
 import { Select, PeriodSelect, OverflowMenu, FilterBar, WidgetState, SourceFooter } from '.';
+import { RefreshButton, useWidgetRefresh } from './WidgetRefresh';
 
 // 이 폭보다 좁으면 보기·provider 선택을 ⋯ 메뉴로 접는다 (헤더가 제목을 밀어내지 않게)
 const COMPACT_WIDTH = 460;
@@ -215,6 +218,8 @@ export default function BaseWidget({
 
   // ── Widget Sync ──────────────────────────────────────────────────────────
   const syncCtx = useWidgetSync();
+  const scopeRefresh = useWidgetRefresh();
+  const refresh = onRefresh || scopeRefresh;
   const [isSynced, setIsSynced] = useState(false);
   // 괄호 주의: `?:` 가 `||` 보다 결합력이 낮아, 괄호가 없으면
   // `symbol ? !!onSymbolChange : (false || …)` 로 묶여 symbol 이 있을 때 period 분기를
@@ -331,7 +336,7 @@ export default function BaseWidget({
 
   let body;
   if (loading) body = <WidgetState kind="loading" />;
-  else if (state) body = <WidgetState {...state} onRetry={state.onRetry ?? onRefresh} />;
+  else if (state) body = <WidgetState {...state} onRetry={state.onRetry ?? refresh} />;
   else body = children;
 
   return (
@@ -382,16 +387,11 @@ export default function BaseWidget({
             </button>
           )}
 
-          {onRefresh && (
-            <button
-              onClick={onRefresh}
-              disabled={loading}
-              className="p-1.5 text-gray-500 hover:text-white hover:bg-gray-800 rounded transition-colors disabled:opacity-50"
-              title="Refresh"
-            >
-              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-            </button>
-          )}
+          <RefreshButton
+            onClick={refresh}
+            spinning={loading}
+            className="p-1.5 text-gray-500 hover:text-white hover:bg-gray-800 rounded transition-colors disabled:opacity-50"
+          />
 
           <OverflowMenu items={menuItems} />
 

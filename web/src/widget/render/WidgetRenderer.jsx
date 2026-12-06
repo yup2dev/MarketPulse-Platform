@@ -10,6 +10,8 @@
  *
  * Custom-component entries declare which props to inject via `propsFrom`,
  * e.g. `propsFrom: ['symbol', 'portfolioId']` resolves at render time.
+ *
+ * 모든 위젯은 WidgetRefreshScope 안에 그린다 — 껍데기의 ⟳ 가 캐시를 비우고 위젯을 다시 불러온다.
  */
 import { useMemo } from 'react';
 import UniversalWidget from './UniversalWidget';
@@ -18,9 +20,19 @@ import { DataWidget } from '../engine';
 import { WIDGET_ENDPOINTS } from '../registry/widgetEndpoints';
 import { toSpec } from '../registry/builtinWidgets';
 import WidgetCard from '../../common/widget/WidgetCard';
+import { WidgetRefreshScope } from '../../common/widget/WidgetRefresh';
+import { clearRequestCache } from '../engine/data';
 import useUserWidgetStore from '../../store/userWidgetStore';
 
-export default function WidgetRenderer({ widget, symbol, portfolioData, onRemove, screen, tab }) {
+export default function WidgetRenderer(props) {
+  return (
+    <WidgetRefreshScope onRefresh={clearRequestCache}>
+      <WidgetBody {...props} />
+    </WidgetRefreshScope>
+  );
+}
+
+function WidgetBody({ widget, symbol, portfolioData, onRemove, screen, tab }) {
   const portfolioId = portfolioData?.selectedPortfolio?.portfolio_id;
   const type = widget.type;
   const reg = WIDGET_ENDPOINTS[type];

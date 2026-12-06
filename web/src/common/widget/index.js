@@ -16,6 +16,7 @@ export { default as WidgetState } from './WidgetState';
 export { default as Popover } from './Popover';
 export { default as DateStepper } from './DateStepper';
 export { default as SourceFooter } from './SourceFooter';
+export { WidgetRefreshScope, useWidgetRefresh, RefreshButton } from './WidgetRefresh';
 export { WidgetInstanceContext, useWidgetState, useWidgetSymbol, clearWidgetState } from './widgetPersistence';
 export { setProviderNames, sourceLabel, sourceLabels, providerFromEndpoint } from './sources';
 export { normalizeOptions, usePopover, stateFromError, INPUT_CLS, PANEL_CLS } from './helpers';
