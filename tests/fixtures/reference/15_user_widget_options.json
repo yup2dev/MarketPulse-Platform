@@ -215,5 +215,12 @@
  {"widget_id": "bt-run-equity", "opt_name": "x", "opt_value": "date"},
  {"widget_id": "stock-summary", "opt_name": "extra.metrics", "opt_value": "/data/yahoo/KeyMetrics?symbol={symbol}"},
  {"widget_id": "stock-summary", "opt_name": "extra.history", "opt_value": "/data/yahoo/EquityHistorical?symbol={symbol}&period=1y&interval=1d"},
- {"widget_id": "stock-summary", "opt_name": "extra.dividends", "opt_value": "/data/yahoo/HistoricalDividends?symbol={symbol}"}
+ {"widget_id": "stock-summary", "opt_name": "extra.dividends", "opt_value": "/data/yahoo/HistoricalDividends?symbol={symbol}"},
+ {"widget_id": "batch-jobs", "opt_name": "rowHeight", "opt_value": "30"},
+ {"widget_id": "batch-jobs", "opt_name": "fixed", "opt_value": "true"},
+ {"widget_id": "batch-jobs", "opt_name": "minWidth", "opt_value": "760"},
+ {"widget_id": "batch-runs", "opt_name": "rowHeight", "opt_value": "30"},
+ {"widget_id": "batch-runs", "opt_name": "fixed", "opt_value": "true"},
+ {"widget_id": "batch-runs", "opt_name": "minWidth", "opt_value": "640"},
+ {"widget_id": "batch-runs", "opt_name": "tab.failed.endpoint", "opt_value": "/data/marketpulse/BatchRuns?status=failed&limit=100"}
 ]

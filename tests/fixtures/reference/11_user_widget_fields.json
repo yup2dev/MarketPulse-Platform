@@ -119,5 +119,22 @@
  {"widget_id": "inst-holdings", "field_seq": 3, "field_name": "weight", "field_role": "COLUMN", "label": "비중", "format": "bar", "width": 128, "sub_field": null, "quote_field": null},
  {"widget_id": "inst-holdings", "field_seq": 4, "field_name": "shares", "field_role": "COLUMN", "label": "주식 수", "format": "compact", "width": null, "sub_field": null, "quote_field": null},
  {"widget_id": "inst-holdings", "field_seq": 5, "field_name": "share_change_pct", "field_role": "COLUMN", "label": "주식 수 변화", "format": "pill", "width": null, "sub_field": null, "quote_field": null},
- {"widget_id": "inst-holdings", "field_seq": 6, "field_name": "_move", "field_role": "COLUMN", "label": "매매", "format": "badge", "width": 72, "sub_field": "_tone", "quote_field": null}
+ {"widget_id": "inst-holdings", "field_seq": 6, "field_name": "_move", "field_role": "COLUMN", "label": "매매", "format": "badge", "width": 72, "sub_field": "_tone", "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 0, "field_name": "name", "field_role": "COLUMN", "label": "작업", "format": "text", "width": 120, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 1, "field_name": "schedule", "field_role": "COLUMN", "label": "주기", "format": "muted", "width": 64, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 2, "field_name": "_state", "field_role": "COLUMN", "label": "", "format": "badge", "width": 64, "sub_field": "_tone", "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 3, "field_name": "ago", "field_role": "COLUMN", "label": "마지막 실행", "format": "muted", "width": 80, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 4, "field_name": "duration_s", "field_role": "COLUMN", "label": "초", "format": "value_muted", "width": 56, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 5, "field_name": "rows", "field_role": "COLUMN", "label": "행", "format": "number", "width": 72, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 6, "field_name": "data_as_of", "field_role": "COLUMN", "label": "데이터 기준일", "format": "text", "width": 92, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 7, "field_name": "tables", "field_role": "COLUMN", "label": "테이블 (최신 기준일 · 행 수)", "format": "muted", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-jobs", "field_seq": 8, "field_name": "message", "field_role": "COLUMN", "label": "메시지", "format": "muted", "width": 200, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 0, "field_name": "started", "field_role": "COLUMN", "label": "시작", "format": "muted", "width": 84, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 1, "field_name": "job", "field_role": "COLUMN", "label": "작업", "format": "text", "width": 96, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 2, "field_name": "_state", "field_role": "COLUMN", "label": "", "format": "badge", "width": 64, "sub_field": "_tone", "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 3, "field_name": "duration_s", "field_role": "COLUMN", "label": "초", "format": "value_muted", "width": 56, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 4, "field_name": "rows", "field_role": "COLUMN", "label": "행", "format": "number", "width": 72, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 5, "field_name": "tables", "field_role": "COLUMN", "label": "테이블별 행", "format": "muted", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 6, "field_name": "synced", "field_role": "COLUMN", "label": "운영 반영", "format": "muted", "width": 84, "sub_field": null, "quote_field": null},
+ {"widget_id": "batch-runs", "field_seq": 7, "field_name": "message", "field_role": "COLUMN", "label": "메시지", "format": "muted", "width": 240, "sub_field": null, "quote_field": null}
 ]

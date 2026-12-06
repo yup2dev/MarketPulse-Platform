@@ -85,5 +85,8 @@
  {"widget_id": "inst-holdings", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
  {"widget_id": "inst-holdings", "screen": "/stock", "tab": "institutional", "pos_x": 0, "pos_y": 9, "pos_w": 12, "pos_h": 8},
  {"widget_id": "bt-run-equity", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
- {"widget_id": "bt-run-equity", "screen": "/backtest", "tab": "results", "pos_x": 0, "pos_y": 3, "pos_w": 8, "pos_h": 7}
+ {"widget_id": "bt-run-equity", "screen": "/backtest", "tab": "results", "pos_x": 0, "pos_y": 3, "pos_w": 8, "pos_h": 7},
+ {"widget_id": "batch-summary", "screen": "/admin", "tab": "batch", "pos_x": 0, "pos_y": 0, "pos_w": 12, "pos_h": 1},
+ {"widget_id": "batch-jobs", "screen": "/admin", "tab": "batch", "pos_x": 0, "pos_y": 1, "pos_w": 12, "pos_h": 6},
+ {"widget_id": "batch-runs", "screen": "/admin", "tab": "batch", "pos_x": 0, "pos_y": 7, "pos_w": 12, "pos_h": 7}
 ]

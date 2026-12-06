@@ -7,17 +7,22 @@
     run_result · run_compare    백테스트 실행 — 결과 행과 패널 상태(metadata)
     not_found()                 계산 코드의 LookupError → 404
     snapshot · quant_dataset · quant_ranking   퀀트 대시보드 — 적재된 산출물 · 전략 기준 합성 · 기준월 순위
+    batch_summary · batch_jobs · batch_runs    배치 모니터링 — 로컬 배치가 올린 작업 목록 · 실행 기록 · 테이블 최신 기준일
 
 계산 코드는 utils/quant (전략 · 점수 · 패널 · 포트폴리오) 와 utils/backtesting (실행 · 체결 · 성과 · 결과) 에 있다.
 numpy · pandas 는 계산할 때 import 한다 (pip install .[backtest]) — 설치 안 된 서버에서도 앱은 뜬다.
 """
+import json
+import re
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, Callable, Iterable, Iterator, Mapping, Optional
 
+from sqlalchemy import inspect, text
 
 from MarketPulsePlatform.core.common.errors import MpError, NotFoundError
-from MarketPulsePlatform.providers.models.marketpulse.utils.schema import MBS_IN_STK_PROFILE
+from MarketPulsePlatform.providers.models.marketpulse.utils.schema import MBS_BATCH_JOB, MBS_BATCH_RUN, MBS_IN_STK_PROFILE
 
 #: 편도 거래비용 상한 (bp) — utils/quant 와 같은 값. 벤치마크 목록은 quant_factor_catalog 의 benchmark 행
 MAX_COST_BPS = 100
@@ -195,3 +200,122 @@ def quant_ranking(db: Any, user_id: str, universe: Optional[str], strategy: Opti
     except StrategyError as e:
         rows, meta = [], {"loaded": True, "note": e.message}
     return {"rows": rows, "metadata": {**meta, "universe": universe}}
+
+
+# ── 배치 모니터링 (BatchSummary · BatchJobs · BatchRuns 의 extract) ──────────────
+#: 실행 상태 → 표의 꼬리표 (글자, 색)
+BATCH_STATUS = {
+    "success": ("성공", "up"),
+    "failed": ("실패", "down"),
+    "running": ("실행 중", "accent"),
+    "skipped": ("건너뜀", None),
+}
+KST = timedelta(hours=9)
+_TABLE_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
+
+
+def kst(at: Any, fmt: str = "%m-%d %H:%M") -> Optional[str]:
+    """UTC 시각(배치는 UTC 로 적는다) → KST 글자."""
+    if not at:
+        return None
+    if isinstance(at, str):
+        try:
+            at = datetime.fromisoformat(at)
+        except ValueError:
+            return at
+    return (at + KST).strftime(fmt)
+
+
+def ago(at: Any, now: Optional[datetime] = None) -> Optional[str]:
+    """얼마 전인지 — '3분 전' · '5시간 전' · '2일 전'."""
+    if not at:
+        return None
+    if isinstance(at, str):
+        at = datetime.fromisoformat(at)
+    sec = max(0, int(((now or datetime.utcnow()) - at).total_seconds()))
+    if sec < 3600:
+        return f"{max(1, sec // 60)}분 전"
+    if sec < 86400:
+        return f"{sec // 3600}시간 전"
+    return f"{sec // 86400}일 전"
+
+
+def run_row(run: Any) -> dict:
+    """실행 기록 한 행 → 화면 행 (_state · _tone 꼬리표)."""
+    label, tone = BATCH_STATUS.get(run.status, (run.status, None))
+    try:
+        detail = json.loads(run.detail) if run.detail else {}
+    except ValueError:
+        detail = {}
+    return {
+        "run_id": run.run_id, "job": run.job, "status": run.status,
+        "started": kst(run.started_at), "ago": ago(run.started_at),
+        "duration_s": round(run.duration_s, 1) if run.duration_s is not None else None,
+        "rows": run.rows, "tables": " · ".join(f"{k} {v:,}" for k, v in detail.items() if isinstance(v, int)),
+        "message": run.message, "host": run.host, "synced": kst(run.synced_at),
+        "_state": label, "_tone": tone,
+    }
+
+
+def table_state(db: Any, table: str, known: set) -> dict:
+    """적재 테이블 하나의 최신 기준일 · 행 수 (테이블 이름은 DB 에 있는 이름만 — SQL 에 넣기 전에 확인)."""
+    if table not in known or not _TABLE_NAME.match(table):
+        return {"table": table, "latest": None, "count": None}
+    cols = {c["name"] for c in inspect(db.get_bind()).get_columns(table)}
+    latest = db.execute(text(f"SELECT MAX(base_ymd) FROM {table}")).scalar() if "base_ymd" in cols else None
+    count = db.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
+    return {"table": table, "latest": str(latest)[:10] if latest else None, "count": count}
+
+
+def batch_jobs(db: Any) -> list[dict]:
+    """작업마다 — 마지막 실행 · 상태 · 적재 테이블의 최신 기준일 (작업 목록은 mbs_batch_job, 배치가 올린다)."""
+    known = set(inspect(db.get_bind()).get_table_names())
+    out = []
+    for job in db.query(MBS_BATCH_JOB).order_by(MBS_BATCH_JOB.sort_seq, MBS_BATCH_JOB.job).all():
+        last = (db.query(MBS_BATCH_RUN).filter(MBS_BATCH_RUN.job == job.job)
+                .order_by(MBS_BATCH_RUN.started_at.desc()).first())
+        ok = (db.query(MBS_BATCH_RUN.started_at).filter(MBS_BATCH_RUN.job == job.job, MBS_BATCH_RUN.status == "success")
+              .order_by(MBS_BATCH_RUN.started_at.desc()).first())
+        tables = [table_state(db, t.strip(), known) for t in (job.tables or "").split(",") if t.strip()]
+        dates = [t["latest"] for t in tables if t["latest"]]
+        row = run_row(last) if last else {"_state": "기록 없음", "_tone": None}
+        out.append({
+            **row, "job": job.job, "name": job.name, "description": job.description, "schedule": job.schedule,
+            "last_success": kst(ok[0]) if ok else None,
+            "data_as_of": max(dates) if dates else None,
+            "tables": " · ".join(
+                f"{t['table']} {t['latest'] or ''} ({t['count']:,})".replace("  ", " ") if t["count"] is not None else f"{t['table']} (없음)"
+                for t in tables),
+        })
+    return out
+
+
+def batch_runs(db: Any, job: Optional[str], status: Optional[str], limit: int) -> list[dict]:
+    """최근 실행 기록 (새것부터) — 작업 · 상태로 거른다."""
+    q = db.query(MBS_BATCH_RUN)
+    if job:
+        q = q.filter(MBS_BATCH_RUN.job == job)
+    if status:
+        q = q.filter(MBS_BATCH_RUN.status == status)
+    return [run_row(r) for r in q.order_by(MBS_BATCH_RUN.started_at.desc()).limit(limit).all()]
+
+
+def batch_summary(db: Any) -> list[dict]:
+    """한 줄 요약 — 마지막 실행 · 마지막 운영 반영 · 24시간 실패 · 작업 상태."""
+    now = datetime.utcnow()
+    last = db.query(MBS_BATCH_RUN).filter(MBS_BATCH_RUN.job != "sync").order_by(MBS_BATCH_RUN.started_at.desc()).first()
+    sync = (db.query(MBS_BATCH_RUN).filter(MBS_BATCH_RUN.job == "sync", MBS_BATCH_RUN.status == "success")
+            .order_by(MBS_BATCH_RUN.started_at.desc()).first())
+    failed = db.query(MBS_BATCH_RUN).filter(MBS_BATCH_RUN.status == "failed",
+                                            MBS_BATCH_RUN.started_at >= now - timedelta(days=1)).count()
+    jobs = batch_jobs(db)
+    bad = sum(1 for j in jobs if j.get("status") == "failed")
+    return [
+        {"id": "last", "label": "마지막 실행", "lead": True,
+         "value": ago(last.started_at, now) if last else "없음", "sub": f"{last.job} · {kst(last.started_at)}" if last else None},
+        {"id": "sync", "label": "운영 반영", "value": ago(sync.started_at, now) if sync else "없음",
+         "sub": kst(sync.started_at) if sync else None},
+        {"id": "failed", "label": "24시간 실패", "value": str(failed), "tone": -1 if failed else None},
+        {"id": "jobs", "label": "작업", "value": f"{len(jobs) - bad} / {len(jobs)} 정상",
+         "sub": f"실패 {bad}" if bad else None, "tone": -1 if bad else None},
+    ]

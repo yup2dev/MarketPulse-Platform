@@ -4,6 +4,7 @@
     MBS_IN_STK_PROFILE        종목 프로필 (이름 · 섹터 · 시가총액만) — 포트폴리오 구성 · 순위 표시
     MBS_IN_QUANT_SNAPSHOT     퀀트 산출물 (팩터 성과 · 모델 검증 · 국면 …) — 배치가 적재
     QuantFactorCatalog        퀀트 재료 목록 (팩터 · 모델 · 매크로 지표 · 벤치마크 · 유니버스) — DB 에 직접 적재한다
+    MBS_BATCH_JOB · MBS_BATCH_RUN  배치 작업 목록 · 실행 기록 — 로컬 배치가 운영 DB 에 반영할 때 같이 올린다 (운영 모니터링)
     UserQuantStrategy(+Factor)    사용자 전략 (user_id NULL = 기본 제공)
     UserQuantPortfolio(+Item)     사용자 종목 묶음
 
@@ -155,3 +156,42 @@ class QuantFactorCatalog(Base):
     desc = Column(Text)
     sort_order = Column(Integer, nullable=False, default=0)
     use_yn = Column(String(1), nullable=False, default='Y')
+
+
+class MBS_BATCH_JOB(Base):
+    """배치 작업 하나 — 배치가 실행할 때마다 자기 작업 정의를 올린다.
+
+    tables 는 그 작업이 적재하는 테이블 (쉼표) — 화면이 테이블마다 최신 기준일 · 행 수를 보여 준다.
+    """
+
+    __tablename__ = 'mbs_batch_job'
+
+    job = Column(String(50), primary_key=True)
+    name = Column(String(100), nullable=False)
+    description = Column(String(300))
+    tables = Column(String(500))
+    schedule = Column(String(100))                  # 사람이 읽는 주기 ('매일' · '일요일')
+    depends = Column(String(200))                   # 먼저 돌아야 하는 작업 (쉼표)
+    sort_seq = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime)
+
+
+class MBS_BATCH_RUN(Base):
+    """배치 실행 한 번 — 운영 반영도 job='sync' 로 남는다.
+
+    status: running · success · failed · skipped. detail 은 테이블별 적재 행 수 JSON ({"mbs_in_stk_stbd": 12034}).
+    """
+
+    __tablename__ = 'mbs_batch_run'
+
+    run_id = Column(String(60), primary_key=True)  # <job>-<YYYYmmddHHMMSS>
+    job = Column(String(50), nullable=False, index=True)
+    status = Column(String(10), nullable=False)
+    started_at = Column(DateTime, nullable=False, index=True)
+    finished_at = Column(DateTime)
+    duration_s = Column(Float)
+    rows = Column(Integer)
+    detail = Column(Text)
+    message = Column(String(1000))
+    host = Column(String(100))
+    synced_at = Column(DateTime)                    # 운영 DB 에 반영된 시각

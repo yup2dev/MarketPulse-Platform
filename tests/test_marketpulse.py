@@ -246,3 +246,43 @@ def test_quant_catalog_rows_drive_choices_and_checks(client, login, panel_db):
     assert code(bad) == "bad_param"
     ok = client.get("/api/data/marketpulse/BacktestResult", params={"strategy": "builtin-momentum"}, headers=h)   # 비우면 첫 벤치마크
     assert ok.status_code == 200 and ok.json()["results"][0]["metrics"]["benchmark"]["name"] == "동일 비중"
+
+
+# ── 배치 모니터링 (관리자 전용 — 로컬 배치가 올린 작업 · 실행 기록) ─────────────
+def test_batch_monitor_reads_jobs_runs_and_table_dates(client, login, panel_db):
+    from datetime import datetime, timedelta
+
+    now = datetime.utcnow()
+    with panel_db() as db:
+        db.add_all([
+            s.MBS_BATCH_JOB(job="quant", name="퀀트 패널", tables="mbs_in_quant_panel,no_such_table;DROP", schedule="일요일", sort_seq=2),
+            s.MBS_BATCH_JOB(job="fx", name="환율", tables="mbs_in_fx_stbd", schedule="매일", sort_seq=1),
+            s.MBS_BATCH_RUN(run_id="quant-1", job="quant", status="success", started_at=now - timedelta(hours=3),
+                            duration_s=12.34, rows=960, detail='{"mbs_in_quant_panel": 960}', host="pc"),
+            s.MBS_BATCH_RUN(run_id="fx-1", job="fx", status="failed", started_at=now - timedelta(hours=1),
+                            message="yahoo 429"),
+            s.MBS_BATCH_RUN(run_id="sync-1", job="sync", status="success", started_at=now - timedelta(minutes=30)),
+        ])
+        db.commit()
+    user, admin = login(), login("boss@example.com", admin=True)
+    for model in ("BatchSummary", "BatchJobs", "BatchRuns"):
+        path = f"/api/data/marketpulse/{model}"
+        assert client.get(path, headers=user).status_code == 403
+        assert client.get(path, headers=admin).status_code == 200
+
+    jobs = client.get("/api/data/marketpulse/BatchJobs", headers=admin).json()["results"]
+    assert [j["job"] for j in jobs] == ["fx", "quant"]                       # sort_seq 순서
+    fx, quant = jobs
+    assert fx["status"] == "failed" and fx["_state"] == "실패" and fx["_tone"] == "down" and fx["message"] == "yahoo 429"
+    assert fx["last_success"] is None
+    assert quant["status"] == "success" and quant["data_as_of"] == month_ends(24)[-1].isoformat()
+    assert "mbs_in_quant_panel" in quant["tables"] and "no_such_table;DROP (없음)" in quant["tables"]   # 없는 이름은 SQL 에 넣지 않는다
+
+    runs = client.get("/api/data/marketpulse/BatchRuns", params={"status": "success"}, headers=admin).json()["results"]
+    assert [r["run_id"] for r in runs] == ["sync-1", "quant-1"]
+    assert runs[1]["tables"] == "mbs_in_quant_panel 960" and runs[1]["duration_s"] == 12.3
+
+    kpis = {k["id"]: k for k in client.get("/api/data/marketpulse/BatchSummary", headers=admin).json()["results"]}
+    assert kpis["last"]["sub"].startswith("fx · ") and kpis["sync"]["value"] == "30분 전"
+    assert kpis["failed"]["value"] == "1" and kpis["failed"]["tone"] == -1
+    assert kpis["jobs"]["value"] == "1 / 2 정상"
