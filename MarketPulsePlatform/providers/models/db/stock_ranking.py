@@ -9,8 +9,8 @@ from typing import Any, Optional
 from pydantic import Field
 
 from MarketPulsePlatform.core.abstract import DbFetcher
-from MarketPulsePlatform.providers.models.db.utils.helpers import latest_fx, to_float
-from MarketPulsePlatform.providers.models.db.utils.schema import MBS_IN_STK_PERIOD_RTN, MBS_IN_STK_STBD
+from MarketPulsePlatform.providers.models.db.utils.helpers import daily_volumes, latest_fx, to_float
+from MarketPulsePlatform.providers.models.db.utils.schema import MBS_IN_STK_PERIOD_RTN
 from MarketPulsePlatform.core.standard_models.stock_ranking import (
     StockRankingData, StockRankingQueryParams, in_market, rank,
 )
@@ -24,29 +24,6 @@ class DbStockRankingData(StockRankingData):
     sector: Optional[str] = Field(default=None, description="섹터")
     volume: Optional[int] = Field(default=None, description="기준일 거래량")
     trade_value: Optional[float] = Field(default=None, description="기준일 거래대금 (원 환산)")
-
-
-#: 한 날짜에 필요한 종목이 이보다 많으면 그 날 행을 통째로 읽는다 (기준일 색인). 적으면 (종목, 날짜) 고유 색인으로 그 종목만
-WHOLE_DAY = 500
-
-
-def daily_volumes(db: Any, by_day: dict[Any, list[str]]) -> dict[tuple[str, Any], int]:
-    """(종목, 기준일) → 그 날 일봉 거래량. 종목마다 기준일이 다르다 (미국 · 한국 장 마감, 늦게 받은 종목).
-
-    기준일이 여러 날이라 base_ymd IN (...) 으로 읽으면 날마다 전 종목(×1.4만)을 읽는다 — 날마다 필요한 만큼만 읽는다.
-    """
-    d = MBS_IN_STK_STBD
-    out: dict[tuple[str, Any], int] = {}
-    for day, codes in by_day.items():
-        need = set(codes)
-        if len(codes) > WHOLE_DAY:
-            q = db.query(d.stk_cd, d.volume).filter(d.base_ymd == day, d.volume.isnot(None))
-            out.update({(cd, day): vol for cd, vol in q if cd in need})
-            continue
-        for i in range(0, len(codes), WHOLE_DAY):
-            q = db.query(d.stk_cd, d.volume).filter(d.base_ymd == day, d.stk_cd.in_(codes[i:i + WHOLE_DAY]), d.volume.isnot(None))
-            out.update({(cd, day): vol for cd, vol in q})
-    return out
 
 
 class DbStockRankingFetcher(DbFetcher[DbStockRankingQueryParams, list[DbStockRankingData]]):
