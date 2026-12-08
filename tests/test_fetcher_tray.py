@@ -60,6 +60,7 @@ def fake_pystray(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "pystray", types.SimpleNamespace(Icon=Icon, MenuItem=MenuItem, Menu=Menu))
     monkeypatch.setattr(tray, "alert", lambda message: icons.append(("alert", message)))
+    monkeypatch.setattr(tray, "icon_image", lambda: None)     # CI(서버 의존성)에는 Pillow 가 없다
     return icons
 
 
