@@ -21,6 +21,7 @@ class SectorStock(Data):
     industry: Optional[str] = Field(default=None, description="산업")
     market_cap: float = Field(default=0, description="시가총액")
     price: Optional[float] = Field(default=None, description="가격")
+    change_pct: Optional[float] = Field(default=None, description="마지막 거래일 등락률 (%) — 히트맵 색")
 
 
 class SectorPerformanceData(Data):

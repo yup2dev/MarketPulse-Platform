@@ -1,7 +1,7 @@
-"""db 섹터 요약 — 배치(build_market_stats)가 미리 묶어 둔 MBS_IN_SECTOR_PERF.
+"""db 섹터 요약 — 배치(market_stats)가 미리 묶어 둔 MBS_IN_SECTOR_PERF.
 
 S&P 500 묶음(universe 'sp500')이 있으면 그것, 없으면 프로필 전체('all'). 섹터는 시가총액 합 큰 순,
-종목은 적재된 시총 순 목록에서 top 개. 배치에 섹터 등락률은 없다.
+종목은 적재된 시총 순 목록에서 top 개 (종목마다 마지막 거래일 등락률 change_pct).
 """
 import json
 from typing import Any, Optional

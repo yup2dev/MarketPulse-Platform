@@ -507,7 +507,7 @@ class MBS_IN_RESEARCH_RPT(Base):
 
 
 class MBS_IN_STK_PERIOD_RTN(Base):
-    """종목 기간별 수익률 — 배치(build_market_stats)가 일별 종가로 계산해 적재. 서버는 읽어 정렬만 한다."""
+    """종목 기간별 수익률 — 배치(market_stats)가 일별 종가로 계산해 적재. 서버는 읽어 정렬만 한다."""
 
     __tablename__ = 'mbs_in_stk_period_rtn'
 
@@ -525,7 +525,7 @@ class MBS_IN_STK_PERIOD_RTN(Base):
 
 
 class MBS_IN_SECTOR_PERF(Base):
-    """섹터 성과 — 배치(build_market_stats)가 종목 프로필을 섹터로 묶어 적재. stocks 는 시총 순 JSON 배열."""
+    """섹터 성과 — 배치(market_stats)가 종목 프로필을 섹터로 묶어 적재. stocks 는 시총 순 JSON 배열."""
 
     __tablename__ = 'mbs_in_sector_perf'
 

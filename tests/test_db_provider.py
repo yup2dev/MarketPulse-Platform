@@ -70,6 +70,14 @@ def test_ranking_filters_market_and_sorts(executor):
     assert [r["stk_cd"] for r in rows] == ["MSFT"]
 
 
+def test_ranking_trade_value_in_won_from_daily_volume(executor):
+    rows = q(executor, "StockRanking", period="1w", sort_by="trade_value")
+    by = {r["stk_cd"]: r for r in rows}
+    assert by["AAPL"]["volume"] == 20 and by["AAPL"]["trade_value"] == 20 * 190 * 1400      # 달러 → 원 (USDKRW)
+    assert by["005930"]["trade_value"] == 5 * 70000 and by["MSFT"]["volume"] is None         # 일봉 없는 종목은 비운다
+    assert [r["stk_cd"] for r in rows][:2] == ["AAPL", "005930"]
+
+
 def test_screener_uses_latest_metrics_and_percent(executor):
     rows = q(executor, "EquityScreener", roe_min=20)
     assert [r["symbol"] for r in rows] == ["AAPL"] and rows[0]["roe"] == pytest.approx(30.0) and rows[0]["name"] == "Apple Inc."
