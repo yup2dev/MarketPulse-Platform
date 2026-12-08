@@ -202,7 +202,8 @@ exe  ──/ws/fetcher hello {토큰, 버전, 실행할 수 있는 모델}──
 - exe 가 없으면 `503 fetcher_offline`, 모델을 모르는 옛 exe 면 `fetcher_outdated`, 60초 안에 답이 없으면 `fetcher_timeout`.
 - 키는 오가지 않는다. exe 가 실행하는 것은 등록된 local fetcher 뿐이다.
 - 127.0.0.1:8765 는 `/health` 밖은 허용한 출처(`worker/local_api.py` `ALLOWED_ORIGINS`, 더하려면 `MP_FETCHER_ORIGINS`)만 부를 수 있다.
-- 개발: `python -m MarketPulsePlatform.worker` (`pip install -e ".[local]"`). 상태 · 기록은 `%APPDATA%\MarketPulseFetcher`.
+- exe 는 창 없이 트레이 아이콘으로 뜬다 (`worker/tray.py`) — 클릭하면 웹, 메뉴에 연결 상태 · 기록 폴더 · 종료.
+- 개발: `python -m MarketPulsePlatform.worker` (`pip install -e ".[local]"`, 콘솔로 보려면 `--console`). 상태 · 기록은 `%APPDATA%\MarketPulseFetcher`.
 - 빌드: `pyinstaller packaging/fetcher.spec`. 릴리스는 `worker.__version__` 을 올리고 `git tag v<버전> && git push origin v<버전>` — `release.yml` 이 테스트 → 빌드 → 실행 확인 → Release 에 exe 를 올린다.
 
 ## 배포 — main 에 push 하면 저절로

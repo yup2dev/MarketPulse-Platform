@@ -10,4 +10,4 @@
 의존 규칙: core.common · core.abstract · providers 만 import 한다. core.query · app 은 모른다 —
 exe 에 FastAPI 가 실리지 않게 (tests/test_architecture.py 가 지킨다).
 """
-__version__ = "1.0.2"
+__version__ = "1.0.3"

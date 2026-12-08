@@ -53,7 +53,9 @@ jobs:
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/health && break; sleep 1; done
           curl -fs http://127.0.0.1:8765/health | grep -q '"${{ steps.ver.outputs.version }}"'
           curl -fs -X POST http://127.0.0.1:8765/shutdown -H "Origin: https://finance.dns-co.kr" -H "X-MarketPulse-Control: 1"
-          cat fetcher.log
+          for i in $(seq 1 15); do curl -fs http://127.0.0.1:8765/health > /dev/null || break; sleep 1; done
+          if curl -fs http://127.0.0.1:8765/health; then echo "::error::/shutdown 뒤에도 Fetcher 가 떠 있습니다"; exit 1; fi
+          cat "$APPDATA/MarketPulseFetcher/fetcher.log"
 
       # 태그 없이 돌린 빌드(workflow_dispatch)는 Release 대신 Actions artifact 로 남긴다
       - name: Keep build
@@ -78,7 +80,7 @@ jobs:
             내 PC 에서 받아 오므로, 그 위젯을 쓰려면 이 Fetcher 를 실행하세요.
 
             ### 다운로드
-            - **Windows**: `MarketPulseFetcher.exe` — 받아서 실행하면 창이 하나 뜹니다 (닫으면 종료)
+            - **Windows**: `MarketPulseFetcher.exe` — 받아서 실행하면 창 없이 트레이(시계 옆)에 아이콘이 뜹니다. 아이콘 메뉴의 '종료'로 끕니다
 
             ### 사용
             1. `MarketPulseFetcher.exe` 실행 (127.0.0.1:8765)
