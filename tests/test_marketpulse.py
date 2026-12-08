@@ -273,9 +273,9 @@ def test_batch_monitor_reads_jobs_runs_and_table_dates(client, login, panel_db):
     jobs = client.get("/api/data/marketpulse/BatchJobs", headers=admin).json()["results"]
     assert [j["job"] for j in jobs] == ["fx", "quant"]                       # sort_seq 순서
     fx, quant = jobs
-    assert fx["status"] == "failed" and fx["_state"] == "실패" and fx["_tone"] == "down" and fx["message"] == "yahoo 429"
+    assert fx["status"] == "failed" and fx["_state"] == "실패" and fx["_tone"] == "error" and fx["message"] == "yahoo 429"
     assert fx["last_success"] is None
-    assert quant["status"] == "success" and quant["data_as_of"] == month_ends(24)[-1].isoformat()
+    assert quant["status"] == "success" and quant["_tone"] == "ok" and quant["data_as_of"] == month_ends(24)[-1].isoformat()
     assert "mbs_in_quant_panel" in quant["tables"] and "no_such_table;DROP (없음)" in quant["tables"]   # 없는 이름은 SQL 에 넣지 않는다
 
     runs = client.get("/api/data/marketpulse/BatchRuns", params={"status": "success"}, headers=admin).json()["results"]
@@ -284,5 +284,12 @@ def test_batch_monitor_reads_jobs_runs_and_table_dates(client, login, panel_db):
 
     kpis = {k["id"]: k for k in client.get("/api/data/marketpulse/BatchSummary", headers=admin).json()["results"]}
     assert kpis["last"]["sub"].startswith("fx · ") and kpis["sync"]["value"] == "30분 전"
-    assert kpis["failed"]["value"] == "1" and kpis["failed"]["tone"] == -1
-    assert kpis["jobs"]["value"] == "1 / 2 정상"
+    assert kpis["failed"]["value"] == "1" and kpis["failed"]["tone"] == "error"
+    assert kpis["jobs"]["value"] == "1 / 2 정상" and kpis["jobs"]["tone"] == "error"
+
+    # 반영(sync)이 세어 둔 값이 있으면 테이블을 세지 않고 그 값을 쓴다 (큰 테이블 COUNT 는 몇 초)
+    with panel_db() as db:
+        db.add(s.MBS_BATCH_TABLE(table_name="mbs_in_quant_panel", latest_ymd="2099-01-31", row_count=7, updated_at=now))
+        db.commit()
+    quant = client.get("/api/data/marketpulse/BatchJobs", headers=admin).json()["results"][1]
+    assert quant["tables"].startswith("mbs_in_quant_panel 2099-01-31 (7)") and quant["data_as_of"] == "2099-01-31"

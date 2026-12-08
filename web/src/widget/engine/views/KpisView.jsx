@@ -7,12 +7,12 @@
  *   label   'label'   회색 이름
  *   value   'value'   큰 값
  *   sub     'sub'     값 아래 흐린 비교 값 (예: 'BM +12.3%')
- *   tone    'tone'    값의 색을 정하는 숫자 (부호) — 없으면 기본 글자색
+ *   tone    'tone'    값의 색 — 숫자(부호: 상승 · 하락 색) 또는 'ok' · 'error' 같은 이름 (parts.toneColor). 없으면 기본 글자색
  *
  * 행에 lead: true 가 있으면 그 칸은 '로고 + 이름 + 설명' 으로 그린다 (누구의 요약인지).
  */
 import { read, toneOf } from '../format';
-import { StockLogo } from './parts';
+import { StockLogo, toneColor } from './parts';
 
 KpisView.bare = true;
 
@@ -39,7 +39,7 @@ export default function KpisView({ rows, ctx, options = {} }) {
         return (
           <div key={row.id ?? i} className={`flex flex-col justify-center gap-px px-3.5 min-w-[112px] flex-1 whitespace-nowrap ${edge}`}>
             <dt className="text-[11px] text-[var(--mp-muted)]">{name}</dt>
-            <dd className="m-0 text-[17px] leading-tight font-semibold" style={t != null ? { color: toneOf(t) } : undefined}>
+            <dd className="m-0 text-[17px] leading-tight font-semibold" style={t != null ? { color: typeof t === 'string' ? toneColor(t) : toneOf(t) } : undefined}>
               {read(row, value, ctx) ?? '—'}
             </dd>
             {s != null && s !== '' && <span className="text-[10.5px] text-[var(--mp-faint)]">{s}</span>}

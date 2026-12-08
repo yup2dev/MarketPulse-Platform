@@ -5,6 +5,7 @@
     MBS_IN_QUANT_SNAPSHOT     퀀트 산출물 (팩터 성과 · 모델 검증 · 국면 …) — 배치가 적재
     QuantFactorCatalog        퀀트 재료 목록 (팩터 · 모델 · 매크로 지표 · 벤치마크 · 유니버스) — DB 에 직접 적재한다
     MBS_BATCH_JOB · MBS_BATCH_RUN  배치 작업 목록 · 실행 기록 — 로컬 배치가 운영 DB 에 반영할 때 같이 올린다 (운영 모니터링)
+    MBS_BATCH_TABLE               적재 테이블의 최신 기준일 · 행 수 — 반영(sync) 끝에 서버가 센다 (화면이 열 때마다 세지 않게)
     UserQuantStrategy(+Factor)    사용자 전략 (user_id NULL = 기본 제공)
     UserQuantPortfolio(+Item)     사용자 종목 묶음
 
@@ -195,3 +196,17 @@ class MBS_BATCH_RUN(Base):
     message = Column(String(1000))
     host = Column(String(100))
     synced_at = Column(DateTime)                    # 운영 DB 에 반영된 시각
+
+
+class MBS_BATCH_TABLE(Base):
+    """적재 테이블 하나의 상태 — 반영(sync)이 그 테이블을 바꿀 때마다 서버가 다시 센다.
+
+    COUNT(*) 는 큰 테이블(일봉 135만 행)에서 몇 초 걸린다 — 화면(BatchJobs)은 이 값을 읽기만 한다.
+    """
+
+    __tablename__ = 'mbs_batch_table'
+
+    table_name = Column(String(64), primary_key=True)
+    latest_ymd = Column(String(10))                 # base_ymd 의 최신값 (없는 테이블은 NULL)
+    row_count = Column(Integer)
+    updated_at = Column(DateTime)                   # 센 시각 (UTC)

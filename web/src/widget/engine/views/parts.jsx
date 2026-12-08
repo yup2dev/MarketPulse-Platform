@@ -41,9 +41,13 @@ export function parseSeries(text) {
 
 // ── 표 · 목록 · 카드가 같이 쓰는 작은 표시들 ───────────────────────────────────
 
-const TONE_VARS = { up: 'var(--mpc-up)', down: 'var(--mpc-down)', accent: 'var(--mp-accent)' };
+// up · down 은 시장 색(설정에 따라 상승 빨강/초록). ok · error 는 상태 색 — 성공 초록 · 실패 빨강으로 고정 (배치 상태 등)
+const TONE_VARS = {
+  up: 'var(--mpc-up)', down: 'var(--mpc-down)', accent: 'var(--mp-accent)',
+  ok: 'var(--color-positive)', error: 'var(--color-negative)',
+};
 
-/** 'up' | 'down' | 'accent' | 숫자(부호) → 색. 그 밖은 null (회색 꼬리표) */
+/** 'up' | 'down' | 'accent' | 'ok' | 'error' | 숫자(부호) → 색. 그 밖은 null (회색 꼬리표) */
 export function toneColor(tone) {
   if (typeof tone === 'number') return tone > 0 ? TONE_VARS.up : tone < 0 ? TONE_VARS.down : null;
   return TONE_VARS[tone] || null;

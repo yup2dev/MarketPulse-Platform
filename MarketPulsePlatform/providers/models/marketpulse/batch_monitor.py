@@ -3,6 +3,7 @@
 출처: 배치는 운영 서버가 아니라 로컬에서 돈다. 적재 결과를 운영 DB 에 반영할 때 작업 정의(mbs_batch_job)와
 실행 기록(mbs_batch_run)도 같이 올린다 — 반영(sync) 자체도 job='sync' 한 행으로 남는다.
 받아 오기: 그 두 테이블과, 작업이 적재하는 테이블의 최신 기준일(base_ymd) · 행 수를 읽기만 한다. 캐시하지 않는다.
+  테이블 최신 기준일 · 행 수는 반영(sync) 끝에 서버가 세어 둔 mbs_batch_table 을 읽는다 (없으면 직접 센다).
   BatchSummary   한 줄 요약 — 마지막 실행 · 마지막 운영 반영 · 24시간 실패 · 작업 상태
   BatchJobs      작업마다 마지막 실행 · 상태 · 데이터 기준일 · 테이블별 최신 기준일과 행 수
   BatchRuns      최근 실행 기록 (작업 · 상태로 거르기)
@@ -27,7 +28,7 @@ class MarketpulseBatchSummaryData(Data):
     label: str = Field(description="이름")
     value: str = Field(description="값 (표시용 글자)")
     sub: Optional[str] = Field(default=None, description="보조 설명")
-    tone: Optional[int] = Field(default=None, description="음수면 경고 색")
+    tone: Optional[str] = Field(default=None, description="값의 색 — error 면 오류 빨강")
     lead: Optional[bool] = Field(default=None, description="맨 앞 칸")
 
 
