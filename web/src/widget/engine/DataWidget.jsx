@@ -121,7 +121,9 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   const waitingGroup = !!api.endpoint && bindings.some(
     (b) => !b.is_source && b.is_required !== false && api.endpoint.includes(`{${b.param_name}}`) && !groupValues[b.param_name],
   );
-  const path = api.endpoint && !waitingGroup ? fill(api.endpoint, params) : null;
+  // '/data/{provider}/<model>' 은 provider 목록이 와서 소스가 정해진 뒤에 부른다 — 빈 소스로 '/data//<model>' 을 부르면 404 다
+  const choosing = !!model && !provider;
+  const path = api.endpoint && !waitingGroup && !choosing ? fill(api.endpoint, params) : null;
   const { data: res, error, loading, reload } = useApi(path, { refresh: api.refresh });
   const extra = useExtra(api.extra, params);
 
@@ -262,7 +264,7 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   // 뷰 안에서 그리게 넘긴다 — 오류가 나도 종목을 다시 고를 수 있어야 한다.
   let state = null;
   if (!View) state = <StateView kind="error" message={`Unknown view: ${viewName}`} compact />;
-  else if (path && loading) state = <StateView kind="loading" />;
+  else if ((path && loading) || choosing) state = <StateView kind="loading" />;
   else if (error) state = <StateView {...toState(error)} onRetry={() => reload()} compact />;
   else if (!rows.length) state = <StateView kind="empty" title={empty} compact />;
 
