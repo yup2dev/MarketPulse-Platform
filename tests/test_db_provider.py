@@ -25,6 +25,8 @@ def executor(tmp_path_factory):
             s.MBS_IN_FX_STBD(fx_cd="USDKRW", base_curr="USD", quote_curr="KRW", rate=1400, change_rate=1.0, base_ymd=date(2026, 11, 28)),
             s.MBS_IN_STK_PERIOD_RTN(stk_cd="AAPL", period="1w", stk_nm="Apple", curr="USD", base_ymd=date(2026, 11, 28), close_price=190, change_rate=3.0),
             s.MBS_IN_STK_PERIOD_RTN(stk_cd="MSFT", period="1w", stk_nm="Microsoft", curr="USD", base_ymd=date(2026, 11, 28), close_price=400, change_rate=-2.0),
+            s.MBS_IN_STK_PERIOD_RTN(stk_cd="NVDA", period="1w", stk_nm="Nvidia", curr="USD", base_ymd=date(2026, 11, 28), close_price=100, change_rate=1.0,
+                                    volume=7, trade_value=9e9),      # 배치가 적어 둔 값은 그대로 쓴다
             s.MBS_IN_STK_PERIOD_RTN(stk_cd="005930", period="1w", stk_nm="삼성전자", curr="KRW", base_ymd=date(2026, 11, 28), close_price=70000, change_rate=5.0),
             s.MBS_IN_STBD_MST(ticker_cd="AAPL", ticker_nm="Apple", asset_type="stock", sector="Technology", curr="USD", is_active=True, data_source="github_sp500"),
             s.MBS_IN_STBD_MST(ticker_cd="XOM", ticker_nm="Exxon", asset_type="stock", sector="Energy", curr="USD", is_active=True, data_source="github_sp500"),
@@ -65,7 +67,7 @@ def test_fx_direct_inverse_and_same(executor):
 
 def test_ranking_filters_market_and_sorts(executor):
     rows = q(executor, "StockRanking", period="1w", market="overseas", sort_by="gainers")
-    assert [r["stk_cd"] for r in rows] == ["AAPL"]            # 오른 종목만, 원화 종목 빼고
+    assert [r["stk_cd"] for r in rows] == ["AAPL", "NVDA"]    # 오른 종목만 (등락률 순), 원화 종목 빼고
     rows = q(executor, "StockRanking", period="1w", sort_by="losers")
     assert [r["stk_cd"] for r in rows] == ["MSFT"]
 
@@ -75,7 +77,8 @@ def test_ranking_trade_value_in_won_from_daily_volume(executor):
     by = {r["stk_cd"]: r for r in rows}
     assert by["AAPL"]["volume"] == 20 and by["AAPL"]["trade_value"] == 20 * 190 * 1400      # 달러 → 원 (USDKRW)
     assert by["005930"]["trade_value"] == 5 * 70000 and by["MSFT"]["volume"] is None         # 일봉 없는 종목은 비운다
-    assert [r["stk_cd"] for r in rows][:2] == ["AAPL", "005930"]
+    assert by["NVDA"]["volume"] == 7 and by["NVDA"]["trade_value"] == 9e9
+    assert [r["stk_cd"] for r in rows][:3] == ["NVDA", "AAPL", "005930"]
 
 
 def test_screener_uses_latest_metrics_and_percent(executor):

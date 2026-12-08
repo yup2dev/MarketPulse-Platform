@@ -522,6 +522,8 @@ class MBS_IN_STK_PERIOD_RTN(Base):
     ref_ymd = Column(Date)
     ref_close = Column(DECIMAL(20, 4))
     change_rate = Column(DECIMAL(12, 4))
+    volume = Column(BigInteger)                     # 기준일 거래량 (일봉) — 2026-12-09 추가
+    trade_value = Column(Float)                     # 기준일 거래대금, 원 환산 (달러 종목은 그 날 USDKRW)
 
 
 class MBS_IN_SECTOR_PERF(Base):
