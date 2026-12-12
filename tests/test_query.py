@@ -158,7 +158,7 @@ def test_registry_from_targets():
 
 def test_registry_from_package_finds_every_provider_folder():
     reg = Registry.from_package()
-    assert [p.name for p in reg.providers()] == ["alphavantage", "bls", "db", "ecos", "eia", "fmp", "fred", "kis", "kosis", "krx", "marketpulse", "nasdaq", "nasdaqtrader", "oecd", "polygon", "quantlib", "social", "tiingo", "wsj", "yahoo"]
+    assert [p.name for p in reg.providers()] == ["alphavantage", "bls", "db", "ecos", "eia", "fmp", "fred", "kis", "kosis", "krx", "marketpulse", "nasdaq", "nasdaqtrader", "oecd", "polygon", "quantlib", "sec", "social", "tiingo", "wsj", "yahoo"]
 
 
 def test_registry_from_package_rejects_bad_folders(tmp_path, monkeypatch):

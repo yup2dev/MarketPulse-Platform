@@ -248,6 +248,12 @@ export const TRANSFORMS = {
       })),
   },
 
+  // 재무제표(세로형 IncomeStatement · BalanceSheet · CashFlow · Financials) → 계정 × 기간 표.
+  // 기간 열(최근이 왼쪽)은 데이터마다 달라 meta.columns 로 준다. 묶음(Financials)이면 _statement 를 남겨 탭(stmt_*)이 거른다
+  statement_grid: {
+    apply: (rows, _ctx, o) => statementGrid(rows, o),
+  },
+
   // ── 기관 (13F) ──
   // 고른 기관의 요약 줄: 누구(로고·이름·제출일) + 보유가치 · 종목 수 · 전분기 대비 · 회전율 · 신규/청산
   inst_kpis: {
@@ -663,6 +669,42 @@ const LABOR_ROWS = [
 const VIX_NOTE = { elevated: '높음', high: '매우 높음' };
 const FG_NOTE = { extreme_fear: '극단적 공포', fear: '공포', greed: '탐욕', extreme_greed: '극단적 탐욕' };
 
+/** 재무제표 기간 머리글 — 회계 기간이 있으면 'FY2025' · 'Q3 FY25', 없으면 기간 끝 'YYYY-MM' */
+function periodLabel(r) {
+  const fy = r.fiscal_year != null ? String(r.fiscal_year) : '';
+  const fp = r.fiscal_period ? String(r.fiscal_period) : '';
+  if (fy && fp) return fp === 'FY' ? `FY${fy}` : `${fp} FY${fy.slice(-2)}`;
+  return String(r.period_ending || '').slice(0, 7);
+}
+
+/** 세로형 재무제표 행 → { rows: 계정마다 한 줄(기간 끝이 칸 이름), meta: { columns } }. 계정 순서는 받은 순서 */
+function statementGrid(rows, o = {}) {
+  const periods = new Map();   // 기간 끝 → 머리글
+  const lines = new Map();     // 재무제표|계정 → 한 줄
+  const order = [];            // 계정 순서 — 옛 기간에만 있는 계정은 그 기간에서 바로 앞 계정 뒤에 끼운다
+  let prev = null, prevEnd = null;
+  for (const r of rows) {
+    const end = String(r.period_ending || '').slice(0, 10);
+    if (!end || r.line_item == null) continue;
+    if (!periods.has(end)) periods.set(end, periodLabel(r));
+    const key = `${r.statement || ''}|${r.line_item}`;
+    if (end !== prevEnd) prev = null;
+    if (!lines.has(key)) {
+      lines.set(key, { id: key, line_item: r.line_item, _statement: r.statement || null });
+      order.splice(prev ? order.indexOf(prev) + 1 : order.length, 0, key);
+    }
+    lines.get(key)[end] = r.value;
+    prev = key; prevEnd = end;
+  }
+  const ends = [...periods.keys()].sort().reverse();
+  const digits = o.digits ?? 2;
+  const columns = [
+    { type: 'text', field: 'line_item', header: o.lineHeader || 'Item' },
+    ...ends.map((end) => ({ type: 'compact', field: end, header: periods.get(end), digits, align: 'right' })),
+  ];
+  return { rows: order.map((k) => lines.get(k)), meta: { columns } };
+}
+
 // ── 탭에서 행을 거르는 함수 ────────────────────────────────────────────────────
 
 export const TAB_FILTERS = {
@@ -677,6 +719,10 @@ export const TAB_FILTERS = {
   // 공시 표(filing_rows)에서 정기 보고서(10-K · 10-Q)만 / 그 밖(8-K 등)만
   filings_periodic: (rows) => rows.filter((r) => r._periodic),
   filings_current: (rows) => rows.filter((r) => !r._periodic),
+  // 재무제표 표(statement_grid)에서 한 재무제표만 — 재무제표 하나만 주는 모델(_statement 없음)이면 그대로
+  stmt_income: (rows) => rows.filter((r) => !r._statement || r._statement === 'income'),
+  stmt_balance: (rows) => rows.filter((r) => !r._statement || r._statement === 'balance'),
+  stmt_cash_flow: (rows) => rows.filter((r) => !r._statement || r._statement === 'cash_flow'),
 };
 
 // ── 정의 → 스펙 ────────────────────────────────────────────────────────────────

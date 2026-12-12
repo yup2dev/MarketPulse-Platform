@@ -36,5 +36,6 @@
  {"widget_id": "inst-ranking", "param_seq": 0, "param_name": "sortBy", "bind_type": "INPUT", "param_value": "total_value", "var_name": null, "label": "정렬 기준"},
  {"widget_id": "inst-performance", "param_seq": 0, "param_name": "institution", "bind_type": "INPUT", "param_value": "berkshire", "var_name": null, "label": "기관"},
  {"widget_id": "inst-holdings", "param_seq": 0, "param_name": "institution", "bind_type": "INPUT", "param_value": "berkshire", "var_name": null, "label": "기관"},
- {"widget_id": "bt-run-equity", "param_seq": 0, "param_name": "window", "bind_type": "INPUT", "param_value": "all", "var_name": null, "label": "기간"}
+ {"widget_id": "bt-run-equity", "param_seq": 0, "param_name": "window", "bind_type": "INPUT", "param_value": "all", "var_name": null, "label": "기간"},
+ {"widget_id": "stock-financials", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "annual", "var_name": null, "label": "주기"}
 ]

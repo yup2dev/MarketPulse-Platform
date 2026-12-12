@@ -124,5 +124,7 @@
  {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 0, "option_value": "all", "label": "전체", "option_params": "months=0"},
  {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 1, "option_value": "5y", "label": "5Y", "option_params": "months=60"},
  {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 2, "option_value": "3y", "label": "3Y", "option_params": "months=36"},
- {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 3, "option_value": "1y", "label": "1Y", "option_params": "months=12"}
+ {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 3, "option_value": "1y", "label": "1Y", "option_params": "months=12"},
+ {"widget_id": "stock-financials", "param_seq": 0, "option_seq": 0, "option_value": "annual", "label": "연간", "option_params": "limit=5"},
+ {"widget_id": "stock-financials", "param_seq": 0, "option_seq": 1, "option_value": "quarter", "label": "분기", "option_params": "limit=8"}
 ]

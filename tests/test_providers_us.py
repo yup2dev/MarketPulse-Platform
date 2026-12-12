@@ -579,3 +579,124 @@ def test_oecd_variants_and_404(monkeypatch):
     with pytest.raises(MpError) as exc:
         execute(oecd_provider, "HousePriceIndex", {"country": "XXX"})
     assert exc.value.status_code == 404          # 데이터 없음 → 빈 결과 → 404 empty
+
+
+# ── SEC EDGAR ─────────────────────────────────────────────
+SEC_TICKERS = {"0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
+               "1": {"cik_str": 1067983, "ticker": "BRK-B", "title": "Berkshire Hathaway"}}
+
+
+def sec_fact(start, end, val, fy, fp, form, filed):
+    out = {"end": end, "val": val, "fy": fy, "fp": fp, "form": form, "filed": filed}
+    return {**out, "start": start} if start else out
+
+
+SEC_FACTS = {"cik": 320193, "facts": {"us-gaap": {
+    # 매출: 예전 해는 Revenues, 최근 해는 RevenueFromContract… — 기간마다 값이 있는 첫 태그
+    "Revenues": {"units": {"USD": [
+        sec_fact("2023-10-01", "2024-09-28", 380.0, 2024, "FY", "10-K", "2024-11-01"),
+        sec_fact("2023-10-01", "2024-09-28", 391.0, 2025, "FY", "10-K", "2025-10-31"),      # 다음 해 비교 칸 — 값은 정정, 표기는 처음 것
+    ]}},
+    "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [
+        sec_fact("2024-09-29", "2025-09-27", 400.0, 2025, "FY", "10-K", "2025-10-31"),
+        sec_fact("2024-09-29", "2024-12-28", 120.0, 2025, "Q1", "10-Q", "2025-01-31"),
+    ]}},
+    "NetIncomeLoss": {"units": {"USD": [sec_fact("2024-09-29", "2025-09-27", 100.0, 2025, "FY", "10-K", "2025-10-31"),
+                                        sec_fact("2024-09-29", "2025-09-27", 99.0, 2025, "FY", "8-K", "2025-10-30")]}},  # 8-K 는 안 본다
+    "EarningsPerShareDiluted": {"units": {"USD/shares": [sec_fact("2024-09-29", "2025-09-27", 7.5, 2025, "FY", "10-K", "2025-10-31")]}},
+    # 현금흐름: 10-Q 는 누적 — Q1 3개월 · 6개월 · 9개월 · 연간 → 분기 값은 차이
+    "NetCashProvidedByUsedInOperatingActivities": {"units": {"USD": [
+        sec_fact("2024-09-29", "2024-12-28", 30.0, 2025, "Q1", "10-Q", "2025-01-31"),
+        sec_fact("2024-09-29", "2025-03-29", 55.0, 2025, "Q2", "10-Q", "2025-05-02"),
+        sec_fact("2024-09-29", "2025-06-28", 80.0, 2025, "Q3", "10-Q", "2025-08-01"),
+        sec_fact("2024-09-29", "2025-09-27", 110.0, 2025, "FY", "10-K", "2025-10-31"),
+    ]}},
+    "PaymentsToAcquirePropertyPlantAndEquipment": {"units": {"USD": [
+        sec_fact("2024-09-29", "2025-06-28", 6.0, 2025, "Q3", "10-Q", "2025-08-01"),
+        sec_fact("2024-09-29", "2025-09-27", 10.0, 2025, "FY", "10-K", "2025-10-31"),
+    ]}},
+    # 잔액: 연간은 10-K 의 회계연도 말만
+    "Assets": {"units": {"USD": [
+        sec_fact(None, "2025-09-27", 360.0, 2025, "FY", "10-K", "2025-10-31"),
+        sec_fact(None, "2024-09-28", 365.0, 2025, "FY", "10-K", "2025-10-31"),
+        sec_fact(None, "2025-06-28", 330.0, 2025, "Q3", "10-Q", "2025-08-01"),
+    ]}},
+}}}
+
+
+@pytest.fixture
+def sec_http(monkeypatch):
+    from MarketPulsePlatform.providers.models.sec.utils import helpers
+
+    monkeypatch.setattr(helpers, "_tickers", {"at": 0.0, "map": {}})
+    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
+    return lambda facts=SEC_FACTS: fake_http(monkeypatch, lambda url, kw: SEC_TICKERS if url.endswith("company_tickers.json") else facts)
+
+
+def test_sec_income_annual_picks_first_tag_with_value(sec_http):
+    from MarketPulsePlatform.providers.models.sec import sec_provider
+
+    calls = sec_http()
+    rows = execute(sec_provider, "IncomeStatement", {"symbol": "aapl"}).to_records()
+    assert calls[1][0] == "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json"
+    assert "@" in calls[1][1]["headers"]["User-Agent"]                                     # SEC 는 '이름 + 메일' User-Agent 필수
+    assert [(r["line_item"], str(r["period_ending"]), r["value"], r["concept"]) for r in rows] == [
+        ("Revenue", "2025-09-27", 400.0, "RevenueFromContractWithCustomerExcludingAssessedTax"),
+        ("Revenue", "2024-09-28", 391.0, "Revenues"),                                              # 정정된 값 (늦게 낸 것)
+        ("Net Income", "2025-09-27", 100.0, "NetIncomeLoss"),                                      # 8-K 값은 무시
+        ("EPS (Diluted)", "2025-09-27", 7.5, "EarningsPerShareDiluted"),
+    ]
+    assert rows[1]["fiscal_year"] == "2024" and rows[1]["fiscal_period"] == "FY" and rows[2]["unit"] == "USD"
+    assert rows[3]["unit"] == "USD/shares"
+
+
+def test_sec_cash_flow_quarters_from_year_to_date(sec_http):
+    from MarketPulsePlatform.providers.models.sec import sec_provider
+
+    sec_http()
+    rows = execute(sec_provider, "CashFlow", {"symbol": "AAPL", "period": "quarter", "limit": 4}).to_records()
+    ocf = [(str(r["period_ending"]), r["value"], r["fiscal_period"]) for r in rows if r["line_item"] == "Operating Cash Flow"]
+    assert ocf == [("2025-09-27", 30.0, "Q4"), ("2025-06-28", 25.0, "Q3"), ("2025-03-29", 25.0, "Q2"), ("2024-12-28", 30.0, "Q1")]
+    fcf = [(str(r["period_ending"]), r["value"]) for r in rows if r["line_item"] == "Free Cash Flow"]
+    assert fcf == [("2025-09-27", 26.0)] and rows[-1]["concept"] == "derived"           # 설비투자가 있는 기간만 · 맨 끝
+
+
+def test_sec_balance_annual_and_financials(sec_http):
+    from MarketPulsePlatform.providers.models.sec import sec_provider
+
+    sec_http()
+    rows = execute(sec_provider, "BalanceSheet", {"symbol": "AAPL"}).to_records()
+    assert [(str(r["period_ending"]), r["value"]) for r in rows] == [("2025-09-27", 360.0), ("2024-09-28", 365.0)]   # 10-Q 분기 말은 빠진다
+    rows = execute(sec_provider, "Financials", {"symbol": "AAPL", "limit": 1}).to_records()
+    assert {r["statement"] for r in rows} == {"income", "balance", "cash_flow"}
+    assert {str(r["period_ending"]) for r in rows} == {"2025-09-27"}
+
+
+def test_sec_errors(sec_http, monkeypatch):
+    import MarketPulsePlatform.core.common.http as http
+    from MarketPulsePlatform.providers.models.sec import sec_provider
+
+    calls = sec_http()
+    execute(sec_provider, "IncomeStatement", {"symbol": "320193"})                       # 숫자는 CIK 로 본다 — 티커 표를 받지 않는다
+    assert [c[0] for c in calls] == ["https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json"]
+    with pytest.raises(MpError) as exc:
+        execute(sec_provider, "IncomeStatement", {"symbol": "NOPE"})
+    assert exc.value.status_code == 404 and exc.value.code == "not_found"
+    with pytest.raises(MpError) as exc:
+        execute(sec_provider, "IncomeStatement", {"symbol": "AAPL", "period": "weekly"})
+    assert exc.value.status_code == 422
+
+    sec_http({"cik": 1, "facts": {"ifrs-full": {}}})
+    with pytest.raises(MpError) as exc:
+        execute(sec_provider, "BalanceSheet", {"symbol": "brk.b"})                       # BRK.B → BRK-B · 해외 회계 기준만
+    assert exc.value.code == "empty_data"
+
+    async def not_found(url, **kw):
+        if url.endswith("company_tickers.json"):
+            return SEC_TICKERS
+        raise http.HttpStatusError("HTTP 404", upstream_status=404)
+
+    monkeypatch.setattr(http, "amake_json_request", not_found)
+    with pytest.raises(MpError) as exc:
+        execute(sec_provider, "CashFlow", {"symbol": "AAPL"})
+    assert exc.value.code == "empty_data"

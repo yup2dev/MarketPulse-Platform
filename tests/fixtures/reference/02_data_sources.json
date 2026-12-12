@@ -18,5 +18,6 @@
  {"provider": "social", "name": "Social", "description": "소셜 감성 — StockTwits · Reddit 종목 글", "grp": "stock", "key_docs": null, "rate_limit": null, "data_coverage": null, "key_yn": "Y", "use_yn": "Y"},
  {"provider": "tiingo", "name": "Tiingo", "description": "미국 주식 일별 시세", "grp": "stock", "key_docs": "https://www.tiingo.com/account/api/token", "rate_limit": null, "data_coverage": "US/global equity OHLCV (EOD + IEX intraday)", "key_yn": "Y", "use_yn": "Y"},
  {"provider": "wsj", "name": "Wall Street Journal", "description": "시장 지표", "grp": "stock", "key_docs": null, "rate_limit": null, "data_coverage": "US ETF performance movers", "key_yn": "N", "use_yn": "Y"},
- {"provider": "yahoo", "name": "Yahoo Finance", "description": "글로벌 시세 · 재무 (로컬 Fetcher 필요)", "grp": "stock", "key_docs": null, "rate_limit": "2000 requests/hour", "data_coverage": "Global stock market data", "key_yn": "N", "use_yn": "Y"}
+ {"provider": "yahoo", "name": "Yahoo Finance", "description": "글로벌 시세 · 재무 (로컬 Fetcher 필요)", "grp": "stock", "key_docs": null, "rate_limit": "2000 requests/hour", "data_coverage": "Global stock market data", "key_yn": "N", "use_yn": "Y"},
+ {"provider": "sec", "name": "SEC EDGAR", "description": "미국 상장사 XBRL 재무제표 (손익 · 재무상태 · 현금흐름)", "grp": "stock", "key_docs": null, "rate_limit": "10 requests/second (User-Agent 필수)", "data_coverage": "US-listed companies filing 10-K/10-Q in US GAAP", "key_yn": "N", "use_yn": "Y"}
 ]

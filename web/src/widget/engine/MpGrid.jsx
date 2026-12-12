@@ -8,6 +8,7 @@
  * options.columns: [{ type, header, field, … }]
  *   비우면 행에서 만든다 (autoColumns) — 게이트웨이(/data/{provider}/{model}) 행은 표준 모델 칸이라
  *   위젯 정의는 endpoint + view_type: 'table' 이면 된다. 머리글 · 형식을 바꿀 칸만 fields 로 적는다
+ *   열이 데이터에 따라 바뀌는 표(재무제표의 기간 열)는 transform 이 meta.columns 로 열을 준다 — 적은 열이 없을 때만 쓴다
  *   rank                                   1, 2, 3 …
  *   stock    symbol, name                  로고 + 이름 (종목 화면 링크)
  *   price    field, currency               통화 기호 붙은 가격 (currency = 통화 필드, 없으면 $)
@@ -277,14 +278,15 @@ function Pager({ page, pages, size, setPage, setSize, total, filtered }) {
   );
 }
 
-export default function MpGrid({ rows = EMPTY, ctx, options = {}, setParam }) {
+export default function MpGrid({ rows = EMPTY, ctx, meta, options = {}, setParam }) {
   const {
-    columns: declared = EMPTY, minWidth = 600, rowHeight = 40, fixed = false, select,
+    columns: written = EMPTY, minWidth = 600, rowHeight = 40, fixed = false, select,
     sortable = false, searchable = false, exportable = false, exportName = 'export', columnPicker = false,
     pageSize, expand, expanded: isOpen, onRowClick, empty = 'No data',
     rowKey, rowClassName, muteBy, footer, valign, scroll = true,
   } = options;
-  // 적은 컬럼이 없으면 행에서 만든다 (autoColumns) — 열이 많으면 열 선택을 켠다
+  // 적은 컬럼 → transform 이 준 컬럼(meta.columns) → 행에서 만든 컬럼(autoColumns). 자동 열이 많으면 열 선택을 켠다
+  const declared = written.length ? written : (meta?.columns || EMPTY);
   const auto = !declared.length;
   const allColumns = useMemo(() => (auto ? autoColumns(rows) : declared), [auto, declared, rows]);
   const picker = columnPicker || (auto && allColumns.length > AUTO_MAX);

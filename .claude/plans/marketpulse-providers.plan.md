@@ -31,7 +31,7 @@
 | 3 | eia | Series (계열 ID) · PetroleumStatusReport · ShortTermEnergyOutlook (분류표 → 계열 ID) | EIA v2 문서 | ✅ |
 | 3 | oecd | ConsumerPriceIndex · Unemployment · CountryInterestRates · SharePriceIndex · CompositeLeadingIndicator · HousePriceIndex · GdpReal · GdpNominal · GdpForecast — 데이터흐름 · 키는 2026-12-02 SDMX 구조 질의 + 실제 API 로 확인 (9개 모두 실데이터 OK) | OECD SDMX API | ✅ |
 | 4 | imf | AvailableIndicators · ConsumerPriceIndex · DirectionOfTrade · EconomicIndicators · MaritimeChokepointInfo · MaritimeChokepointVolume · PortInfo · PortVolume | IMF · PortWatch 문서 | ☐ |
-| 4 | sec | CompanyFilings · CikMap · SymbolMap · EquitySearch · SicSearch · InstitutionsSearch · InstitutionsList · InstitutionalHoldings · Sec13fFilings · Form13FHR · InsiderTrading · EquityFtd · RssLitigation · SecFiling · HtmFile · SchemaFiles · NportDisclosure · CompareCompanyFacts · Financials · BalanceSheet(Growth) · CashFlow(Growth) · IncomeStatement(Growth) · LatestFinancialReports · ManagementDiscussionAnalysis | EDGAR 문서 | ☐ |
+| 4 | sec | CompanyFilings · CikMap · SymbolMap · EquitySearch · SicSearch · InstitutionsSearch · InstitutionsList · InstitutionalHoldings · Sec13fFilings · Form13FHR · InsiderTrading · EquityFtd · RssLitigation · SecFiling · HtmFile · SchemaFiles · NportDisclosure · CompareCompanyFacts · Financials · BalanceSheet(Growth) · CashFlow(Growth) · IncomeStatement(Growth) · LatestFinancialReports · ManagementDiscussionAnalysis | EDGAR 문서 | ⏳ 재무제표 4개(IncomeStatement · BalanceSheet · CashFlow · Financials — companyfacts XBRL, 2026-12-13) 끝. 나머지 ☐ |
 
 ## 메모
 - 가공 경로 provider 선택지 기본값은 이름 순 첫 provider — PriceHistory 는 alphavantage 가 먼저라 화면에서는 provider 를 꼭 준다.

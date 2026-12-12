@@ -31,5 +31,8 @@
  {"widget_id": "inst-holdings", "tab_seq": 0, "tab_code": "stocks", "label": "상위 보유 종목", "filter": null, "empty_text": null},
  {"widget_id": "inst-holdings", "tab_seq": 1, "tab_code": "sold", "label": "청산", "filter": null, "empty_text": "이번 분기에 청산한 종목이 없어요"},
  {"widget_id": "batch-runs", "tab_seq": 0, "tab_code": "all", "label": "실행 기록", "filter": null, "empty_text": "아직 실행 기록이 없어요"},
- {"widget_id": "batch-runs", "tab_seq": 1, "tab_code": "failed", "label": "실패", "filter": null, "empty_text": "실패한 실행이 없어요"}
+ {"widget_id": "batch-runs", "tab_seq": 1, "tab_code": "failed", "label": "실패", "filter": null, "empty_text": "실패한 실행이 없어요"},
+ {"widget_id": "stock-financials", "tab_seq": 0, "tab_code": "income", "label": "손익계산서", "filter": "stmt_income", "empty_text": null},
+ {"widget_id": "stock-financials", "tab_seq": 1, "tab_code": "balance", "label": "재무상태표", "filter": "stmt_balance", "empty_text": null},
+ {"widget_id": "stock-financials", "tab_seq": 2, "tab_code": "cash_flow", "label": "현금흐름표", "filter": "stmt_cash_flow", "empty_text": null}
 ]

@@ -120,5 +120,9 @@
  {"code_group": "SCREEN_VAR", "code": "period", "name": "기간 (위젯 헤더의 기간 선택)", "attr": null, "sort_seq": 20, "use_yn": "Y"},
  {"code_group": "CREDENTIAL_FIELD", "code": "api_key", "name": "API Key", "attr": null, "sort_seq": 10, "use_yn": "Y"},
  {"code_group": "CREDENTIAL_FIELD", "code": "appkey", "name": "App Key", "attr": null, "sort_seq": 20, "use_yn": "Y"},
- {"code_group": "CREDENTIAL_FIELD", "code": "appsecret", "name": "App Secret", "attr": null, "sort_seq": 30, "use_yn": "Y"}
+ {"code_group": "CREDENTIAL_FIELD", "code": "appsecret", "name": "App Secret", "attr": null, "sort_seq": 30, "use_yn": "Y"},
+ {"code_group": "TRANSFORM", "code": "statement_grid", "name": "재무제표 — 계정 × 기간 표 (기간 열은 데이터에서)", "attr": null, "sort_seq": 360, "use_yn": "Y"},
+ {"code_group": "TAB_FILTER", "code": "stmt_income", "name": "재무제표 표에서 손익계산서만", "attr": null, "sort_seq": 60, "use_yn": "Y"},
+ {"code_group": "TAB_FILTER", "code": "stmt_balance", "name": "재무제표 표에서 재무상태표만", "attr": null, "sort_seq": 70, "use_yn": "Y"},
+ {"code_group": "TAB_FILTER", "code": "stmt_cash_flow", "name": "재무제표 표에서 현금흐름표만", "attr": null, "sort_seq": 80, "use_yn": "Y"}
 ]

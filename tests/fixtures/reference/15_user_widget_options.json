@@ -222,5 +222,9 @@
  {"widget_id": "batch-runs", "opt_name": "rowHeight", "opt_value": "30"},
  {"widget_id": "batch-runs", "opt_name": "fixed", "opt_value": "true"},
  {"widget_id": "batch-runs", "opt_name": "minWidth", "opt_value": "640"},
- {"widget_id": "batch-runs", "opt_name": "tab.failed.endpoint", "opt_value": "/data/marketpulse/BatchRuns?status=failed&limit=100"}
+ {"widget_id": "batch-runs", "opt_name": "tab.failed.endpoint", "opt_value": "/data/marketpulse/BatchRuns?status=failed&limit=100"},
+ {"widget_id": "stock-financials", "opt_name": "provider", "opt_value": "sec"},
+ {"widget_id": "stock-financials", "opt_name": "lineHeader", "opt_value": "계정"},
+ {"widget_id": "stock-financials", "opt_name": "rowHeight", "opt_value": "32"},
+ {"widget_id": "stock-financials", "opt_name": "minWidth", "opt_value": "560"}
 ]
