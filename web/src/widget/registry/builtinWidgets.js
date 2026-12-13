@@ -250,8 +250,9 @@ export const TRANSFORMS = {
 
   // 재무제표(세로형 IncomeStatement · BalanceSheet · CashFlow · Financials) → 계정 × 기간 표.
   // 기간 열(최근이 왼쪽)은 데이터마다 달라 meta.columns 로 준다. 묶음(Financials)이면 _statement 를 남겨 탭(stmt_*)이 거른다
+  // 차트로 보면(옵션 views 로 ctx.view 가 표가 아니면) 기간마다 한 행(옛 기간이 왼쪽) + 지금 탭 재무제표의 계정이 계열(meta.series)
   statement_grid: {
-    apply: (rows, _ctx, o) => statementGrid(rows, o),
+    apply: (rows, ctx, o) => statementGrid(rows, o, ctx),
   },
 
   // ── 기관 (13F) ──
@@ -677,8 +678,11 @@ function periodLabel(r) {
   return String(r.period_ending || '').slice(0, 7);
 }
 
-/** 세로형 재무제표 행 → { rows: 계정마다 한 줄(기간 끝이 칸 이름), meta: { columns } }. 계정 순서는 받은 순서 */
-function statementGrid(rows, o = {}) {
+/**
+ * 세로형 재무제표 행 → { rows: 계정마다 한 줄(기간 끝이 칸 이름), meta: { columns } }. 계정 순서는 받은 순서.
+ * ctx.view 가 차트면 → { rows: 기간마다 한 줄 { period, <계정>: 값 }, meta: { series } } — 계열은 지금 탭(재무제표)의 계정
+ */
+function statementGrid(rows, o = {}, ctx = {}) {
   const periods = new Map();   // 기간 끝 → 머리글
   const lines = new Map();     // 재무제표|계정 → 한 줄
   const order = [];            // 계정 순서 — 옛 기간에만 있는 계정은 그 기간에서 바로 앞 계정 뒤에 끼운다
@@ -695,6 +699,18 @@ function statementGrid(rows, o = {}) {
     }
     lines.get(key)[end] = r.value;
     prev = key; prevEnd = end;
+  }
+  if (ctx.view && ctx.view !== 'table') {
+    const stmt = ctx.tab?.id;
+    const mine = order.filter((k) => lines.get(k)._statement === stmt);
+    const keys = mine.length ? mine : order;   // 재무제표 하나만 주는 모델(_statement 없음)이면 전부
+    const chartRows = [...periods.keys()].sort().map((end) => {
+      const row = { period: periods.get(end) };
+      for (const k of keys) row[lines.get(k).line_item] = lines.get(k)[end] ?? null;
+      return row;
+    });
+    const series = keys.map((k) => ({ field: lines.get(k).line_item, label: lines.get(k).line_item }));
+    return { rows: chartRows, meta: { series } };
   }
   const ends = [...periods.keys()].sort().reverse();
   const digits = o.digits ?? 2;

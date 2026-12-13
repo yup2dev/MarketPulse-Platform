@@ -226,5 +226,12 @@
  {"widget_id": "stock-financials", "opt_name": "provider", "opt_value": "sec"},
  {"widget_id": "stock-financials", "opt_name": "lineHeader", "opt_value": "계정"},
  {"widget_id": "stock-financials", "opt_name": "rowHeight", "opt_value": "32"},
- {"widget_id": "stock-financials", "opt_name": "minWidth", "opt_value": "560"}
+ {"widget_id": "stock-financials", "opt_name": "minWidth", "opt_value": "560"},
+ {"widget_id": "stock-financials", "opt_name": "views", "opt_value": "table:표,lines:차트"},
+ {"widget_id": "stock-financials", "opt_name": "x", "opt_value": "period"},
+ {"widget_id": "stock-financials", "opt_name": "bar", "opt_value": "true"},
+ {"widget_id": "stock-financials", "opt_name": "format", "opt_value": "compact"},
+ {"widget_id": "stock-financials", "opt_name": "tab.income.pick", "opt_value": "Revenue,Operating Income,Net Income"},
+ {"widget_id": "stock-financials", "opt_name": "tab.balance.pick", "opt_value": "Total Assets,Total Liabilities,Total Equity"},
+ {"widget_id": "stock-financials", "opt_name": "tab.cash_flow.pick", "opt_value": "Operating Cash Flow,Capital Expenditure,Free Cash Flow"}
 ]

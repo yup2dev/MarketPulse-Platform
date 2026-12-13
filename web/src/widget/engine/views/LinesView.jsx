@@ -9,14 +9,18 @@
  *   labels   false                      점마다 값을 적는다 (점이 적은 곡선용)
  *   unit     '%'                        값 뒤 단위
  *   digits   2                          소수 자릿수
+ *   bar      false                      선 대신 가로축마다 묶음 막대 (기간별 값 비교 — 재무제표). 세로축은 0 을 포함한다
+ *   format   'compact'                  값을 1.2B · 340M 처럼 줄여 적는다 (칩 · 툴팁 · 세로축)
  *
- * 계열이 응답마다 다르면(예: 사용자가 만든 전략 목록) transform 이 meta.series · meta.pick 으로 준다 — options 보다 먼저.
+ * 계열이 응답마다 다르면(예: 사용자가 만든 전략 목록 · 재무제표 계정) transform 이 meta.series · meta.pick 으로 준다 — options 보다 먼저.
+ * series 는 '필드:이름' 문자열이나 [{ field, label }] 배열 (이름에 쉼표가 있을 수 있을 때).
  *
  * 세로축은 고른 계열의 범위에 맞춘다.
  */
 import { useCallback, useMemo } from 'react';
 import { useStored } from '../adapter';
 import Plot, { FONT } from '../Plot';
+import { fmtCompact } from '../format';
 import { SERIES_COLORS, SLICE_COLORS, parseSeries } from './parts';
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}/.test(String(v ?? ''));
@@ -28,7 +32,8 @@ function dateTick(v, long) {
 }
 
 export default function LinesView({ rows: input, meta, ctx, options = {} }) {
-  const { x = 'date', max = 4, labels = false, unit = '', digits = 2 } = options;
+  const { x = 'date', max = 4, labels = false, unit = '', digits = 2, bar = false, format } = options;
+  const compact = format === 'compact';
   const series = meta?.series ?? options.series;
   const pick = meta?.pick ?? options.pick;
   // 날짜 축이면 오래된 것부터 — 응답이 최신순으로 와도 왼쪽이 과거다
@@ -38,7 +43,7 @@ export default function LinesView({ rows: input, meta, ctx, options = {} }) {
   );
   const all = useMemo(
     // 계열이 서넛이면 또렷한 색부터, 많으면(만기 7개 등) 순서가 읽히는 색 줄
-    () => parseSeries(series || 'value').map((s, i, a) => {
+    () => (Array.isArray(series) ? series : parseSeries(series || 'value')).map((s, i, a) => {
       const palette = a.length <= 3 ? SLICE_COLORS : SERIES_COLORS;
       return { ...s, color: palette[i % palette.length] };
     }),
@@ -64,7 +69,10 @@ export default function LinesView({ rows: input, meta, ctx, options = {} }) {
     setStored(on ? selected.filter((f) => f !== field) : [...selected, field]);
   };
 
-  const fmt = useCallback((v) => (v == null ? '—' : `${Number(v).toFixed(digits)}${unit}`), [digits, unit]);
+  const fmt = useCallback(
+    (v) => (v == null ? '—' : `${compact ? fmtCompact(v, digits, { smallDigits: digits }) : Number(v).toFixed(digits)}${unit}`),
+    [digits, unit, compact],
+  );
   const last = rows[rows.length - 1] || {};
 
   const figure = useCallback((c) => {
@@ -77,11 +85,23 @@ export default function LinesView({ rows: input, meta, ctx, options = {} }) {
       : xs.map((_, i) => i);
     const shown = all.filter((s) => selected.includes(s.field));
     const values = shown.flatMap((s) => rows.map((r) => r[s.field])).filter((v) => v != null).map(Number);
-    const lo = Math.min(...values), hi = Math.max(...values);
+    // 막대는 0 에서 시작한다 — 길이가 값이다
+    const lo = Math.min(...values, ...(bar ? [0] : [])), hi = Math.max(...values, ...(bar ? [0] : []));
     const pad = (hi - lo || Math.abs(hi) || 1) * (labels ? 0.22 : 0.08);
     const tickfont = { color: c.muted, size: 10.5, family: FONT };
+    // 툴팁 값 — compact 면 미리 적은 글자(customdata), 아니면 Plotly 형식
+    const hoverValue = compact ? '%{customdata}' : `%{y:.${digits}f}${unit}`;
+    const custom = (s) => (compact ? rows.map((r) => fmt(r[s.field])) : undefined);
     return {
-      data: shown.map((s) => ({
+      data: shown.map((s) => (bar ? {
+        type: 'bar',
+        name: s.label,
+        x: xs,
+        y: rows.map((r) => r[s.field]),
+        marker: { color: s.color },
+        customdata: custom(s),
+        hovertemplate: `${hoverValue}<extra>${s.label}</extra>`,
+      } : {
         type: 'scatter',
         mode: labels ? 'lines+markers+text' : 'lines',
         name: s.label,
@@ -94,7 +114,8 @@ export default function LinesView({ rows: input, meta, ctx, options = {} }) {
         textposition: 'top center',
         textfont: { color: c.text, size: 12, family: FONT },
         cliponaxis: false,
-        hovertemplate: `%{y:.${digits}f}${unit}<extra>${s.label}</extra>`,
+        customdata: custom(s),
+        hovertemplate: `${hoverValue}<extra>${s.label}</extra>`,
       })),
       layout: {
         margin: { t: 8, r: 16, b: 24, l: 44 },
@@ -103,6 +124,8 @@ export default function LinesView({ rows: input, meta, ctx, options = {} }) {
         plot_bgcolor: 'rgba(0,0,0,0)',
         font: { family: FONT, color: c.muted, size: 10.5 },
         dragmode: false,
+        barmode: 'group',
+        bargap: 0.25,
         hovermode: labels ? false : 'x unified',
         hoverlabel: { bgcolor: c.surface, bordercolor: c.line, font: { color: c.text, size: 11, family: FONT } },
         xaxis: {
@@ -111,12 +134,13 @@ export default function LinesView({ rows: input, meta, ctx, options = {} }) {
           ticktext: ticks.map((i) => (dated ? dateTick(xs[i], long) : xs[i])),
         },
         yaxis: {
-          fixedrange: true, nticks: 4, gridcolor: c.grid, zeroline: false, tickfont, ticksuffix: unit,
+          fixedrange: true, nticks: 4, gridcolor: c.grid, zeroline: bar, zerolinecolor: c.axis, tickfont, ticksuffix: unit,
+          exponentformat: compact ? 'B' : undefined,
           range: values.length ? [lo - pad, hi + pad] : undefined,
         },
       },
     };
-  }, [rows, x, all, selected, labels, unit, digits]);
+  }, [rows, x, all, selected, labels, unit, digits, bar, compact, fmt]);
 
   return (
     <div className="h-full flex flex-col min-h-0">

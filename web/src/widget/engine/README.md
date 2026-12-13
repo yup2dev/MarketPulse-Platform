@@ -94,7 +94,7 @@ DB `user_screen_groups` (기본 행: `backend/builtin_screen_groups.json`).
 
 **params** (`{이름}` 에 들어가는 값): `today`(YYYY-MM-DD) · `symbol` · `provider` · 각 control 의 값(이름 그대로) + 고른 선택지의 `params` · 탭의 `params`.
 
-**ctx** (`transform` · `filter` · 함수형 옵션이 받는 값): `{ params, tab, symbol, extra, quotes, response }` — `response` 는 주 요청의 응답 전체(`metadata` 등).
+**ctx** (`transform` · `filter` · 함수형 옵션이 받는 값): `{ params, tab, symbol, extra, quotes, response, view }` — `response` 는 주 요청의 응답 전체(`metadata` 등), `view` 는 지금 그리는 뷰 이름 (옵션 `views` 로 표 ↔ 차트를 바꾸면 transform 이 그에 맞는 행을 낸다 — 재무제표 `statement_grid`).
 
 `endpoint` 가 없으면 탭(또는 스펙)의 `items` 가 그대로 행이 된다 (지수 타일처럼 목록이 고정일 때).
 
@@ -107,7 +107,7 @@ DB `user_screen_groups` (기본 행: `backend/builtin_screen_groups.json`).
 | `candles` | 한 종목 캔들 + 거래량 | `headline`, `ma`(이동평균선 봉 수) — 등락률 기준은 `meta.prevClose` |
 | `treemap` | 넓이 = 크기, 색 = 등락률 | `value, label, change, group, link, heatMax` |
 | `list` | 시각 · 제목 · 꼬리표/값 | `time, title, sub, href, tag, tagSymbol, value, valueMuted, dot, rowHeight` |
-| `lines` | 선 차트. 계열이 여럿이면 칩으로 최대 `max` 개 비교 | `x, series('필드:이름,…'), pick, max, labels, unit, digits` |
+| `lines` | 선 차트. 계열이 여럿이면 칩으로 최대 `max` 개 비교. `bar` 면 기간별 묶음 막대 | `x, series('필드:이름,…'), pick, max, labels, unit, digits, bar, format(compact)` |
 | `donut` | 비중 도넛 + 범례 목록 (가운데 둘째 줄 = `meta.center`) | `value, label, change, detail, centerLabel, labelHeader, changeHeader, detailHeader` |
 | `gauge` | 0~100 반원 게이지 하나 | `value, label, zones('끝값:이름,…')` |
 | `kv` | 이름 · 값 목록 (박스 없음) | `label, value, columns` |

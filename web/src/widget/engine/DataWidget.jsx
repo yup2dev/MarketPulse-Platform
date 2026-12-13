@@ -144,10 +144,15 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   }, [quoteSpec, baseRows, symbol]);
   const quotes = useQuotes(quoteSymbols);
 
+  // 지금 보기 — 머리줄 토글(옵션 views)로 고른 것, 아니면 탭 · 스펙의 뷰. transform 이 ctx.view 로 행 모양을 맞춘다 (표 ↔ 차트)
+  const viewChoices = useMemo(() => parseViews(options?.views), [options?.views]);
+  const viewName = viewChoices.some((v) => v.value === pickedView) ? pickedView : (tab?.view || spec.view);
+  const View = viewOf(viewName);
+
   // ── (prepare) → 병합 → transform → 탭 필터 ──
   const ctx = useMemo(
-    () => ({ params, tab, symbol, extra, quotes, response: res }),
-    [params, tab, symbol, extra, quotes, res],
+    () => ({ params, tab, symbol, extra, quotes, response: res, view: viewName }),
+    [params, tab, symbol, extra, quotes, res, viewName],
   );
   const { rows, meta } = useMemo(() => {
     let out = baseRows;
@@ -172,9 +177,6 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   }, [baseRows, quotes, quoteSpec, api, tab, ctx]);
 
   // ── 그리기 ──
-  const viewChoices = useMemo(() => parseViews(options?.views), [options?.views]);
-  const viewName = viewChoices.some((v) => v.value === pickedView) ? pickedView : (tab?.view || spec.view);
-  const View = viewOf(viewName);
   // 출처는 하나만 보인다 — 실제로 답한 소스('$provider' = 응답의 provider · 고른 소스). 응답에 없으면 정의의 첫 소스
   const declared = [].concat(spec.source || []);
   const answered = declared.includes('$provider') ? (res?.provider || provider) : null;
