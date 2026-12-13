@@ -1,5 +1,5 @@
 /**
- * SymbolAutocomplete — 종목 검색 입력 (앱에 하나). /stock/search 를 150ms 디바운스로 부른다.
+ * SymbolAutocomplete — 종목 검색 입력 (앱에 하나). /data/db/EquitySearch(종목 마스터 — 국내 · 해외)를 150ms 디바운스로 부른다.
  *
  * 두 가지로 쓴다
  *   폼 입력      value · onChange 로 입력값을 들고 있고, 고르면 그 심볼이 입력칸에 남는다
@@ -57,10 +57,14 @@ export default function SymbolAutocomplete({
     pendingRef.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const data = await apiClient.get(`${API_BASE}/stock/search?query=${encodeURIComponent(query)}&limit=12`);
+        const data = await apiClient.get(`${API_BASE}/data/db/EquitySearch?query=${encodeURIComponent(query)}&limit=12`);
         setResults(data.results || []);
         setOpen(true);
-      } catch { /* silent */ }
+      } catch {
+        // 맞는 종목이 없으면 404(empty_data) — '결과 없음'으로 보인다
+        setResults([]);
+        setOpen(true);
+      }
       finally { setLoading(false); }
     }, 150);
   }, [query]);

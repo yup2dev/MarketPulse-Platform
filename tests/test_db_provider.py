@@ -30,6 +30,9 @@ def executor(tmp_path_factory):
             s.MBS_IN_STK_PERIOD_RTN(stk_cd="005930", period="1w", stk_nm="삼성전자", curr="KRW", base_ymd=date(2026, 11, 28), close_price=70000, change_rate=5.0),
             s.MBS_IN_STBD_MST(ticker_cd="AAPL", ticker_nm="Apple", asset_type="stock", sector="Technology", curr="USD", is_active=True, data_source="github_sp500"),
             s.MBS_IN_STBD_MST(ticker_cd="XOM", ticker_nm="Exxon", asset_type="stock", sector="Energy", curr="USD", is_active=True, data_source="github_sp500"),
+            s.MBS_IN_STBD_MST(ticker_cd="005930", ticker_nm="삼성전자", asset_type="stock", exchange="KOSPI", country="KR", curr="KRW", is_active=True, data_source="krx"),
+            s.MBS_IN_STBD_MST(ticker_cd="005935", ticker_nm="삼성전자우", asset_type="stock", exchange="KOSPI", country="KR", curr="KRW", is_active=True, data_source="krx"),
+            s.MBS_IN_STBD_MST(ticker_cd="028260", ticker_nm="삼성물산", asset_type="stock", exchange="KOSPI", country="KR", curr="KRW", is_active=False, data_source="krx"),
             s.MBS_IN_STK_PROFILE(stk_cd="AAPL", stk_nm="Apple Inc.", sector="Technology", currency="USD", market_cap=3e12, beta=1.2),
             s.MBS_IN_FINANCIAL_METRICS(stk_cd="AAPL", roe=0.30, pe_ratio=30, base_ymd=date(2026, 9, 30)),
             s.MBS_IN_FINANCIAL_METRICS(stk_cd="AAPL", roe=0.10, pe_ratio=10, base_ymd=date(2025, 9, 30)),
@@ -117,3 +120,13 @@ def test_db_target_without_database_url_is_503():
     with pytest.raises(Exception) as exc:
         asyncio.run(QueryExecutor(reg).execute("db", "EquityQuote", {"symbol": "AAPL"}))
     assert getattr(exc.value, "code", None) == "db_unavailable"
+
+
+def test_equity_search_code_and_name(executor):
+    assert [r["symbol"] for r in q(executor, "EquitySearch", query="삼성")] == ["005930", "005935"]   # 이름으로 · 비활성은 빼고
+    rows = q(executor, "EquitySearch", query="005930")
+    assert [(r["symbol"], r["name"], r["exchange"], r["currency"], r["country"]) for r in rows] == [("005930", "삼성전자", "KOSPI", "KRW", "KR")]
+    assert [r["symbol"] for r in q(executor, "EquitySearch", query="aapl")] == ["AAPL"]              # 대소문자 무관
+    with pytest.raises(EmptyDataError):
+        q(executor, "EquitySearch", query="삼성", country="US")
+    assert q(executor, "EquitySearch", query="삼성", limit=1)[0]["symbol"] == "005930"

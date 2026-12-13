@@ -2,6 +2,7 @@
 
     amake_json_request   요청 → JSON                        (비동기 — aextract_data 에서)
     amake_text_request   요청 → 글 (HTML 표 · CSV 다운로드)  (비동기)
+    amake_bytes_request  요청 → 바이트 (zip 다운로드 — DART 고유번호 목록)  (비동기)
     make_json_request    요청 → JSON                        (동기 — extract_data 에서. 표준 라이브러리 urllib)
     make_text_request    요청 → 글                          (동기)
 오류는 둘 다 같다: 401/403 UnauthorizedError · 429 RateLimitError · 그 밖의 4xx/5xx HttpStatusError.
@@ -29,7 +30,7 @@ class HttpStatusError(UpstreamError):
 async def _request(
     url: str,
     *,
-    as_: Literal["json", "text"],
+    as_: Literal["json", "text", "bytes"],
     method: str = "GET",
     params: Optional[dict[str, Any]] = None,
     headers: Optional[dict[str, str]] = None,
@@ -48,6 +49,8 @@ async def _request(
                 raise HttpStatusError(f"HTTP {resp.status}: {text[:200]}", upstream_status=resp.status)
             if as_ == "text":
                 return await resp.text()
+            if as_ == "bytes":
+                return await resp.read()
             return await resp.json(content_type=None)
 
 
@@ -76,6 +79,17 @@ async def amake_text_request(
 ) -> str:
     """요청 한 번 → 글. 오류 처리는 amake_json_request 와 같다."""
     return await _request(url, as_="text", method=method, params=params, headers=headers, timeout=timeout)
+
+
+async def amake_bytes_request(
+    url: str,
+    *,
+    params: Optional[dict[str, Any]] = None,
+    headers: Optional[dict[str, str]] = None,
+    timeout: float = 60,
+) -> bytes:
+    """요청 한 번 → 바이트 (zip 등). 오류 처리는 amake_json_request 와 같다."""
+    return await _request(url, as_="bytes", params=params, headers=headers, timeout=timeout)
 
 
 # ── 동기 ───────────────────────────────────────────────

@@ -24,6 +24,7 @@ from MarketPulsePlatform.providers.models.db.quote import DbEquityQuoteFetcher
 from MarketPulsePlatform.providers.models.db.relations import DbCompanyRelationsFetcher
 from MarketPulsePlatform.providers.models.db.research_reports import DbResearchReportsFetcher
 from MarketPulsePlatform.providers.models.db.screener import DbEquityScreenerFetcher
+from MarketPulsePlatform.providers.models.db.search import DbEquitySearchFetcher
 from MarketPulsePlatform.providers.models.db.sector_performance import DbSectorPerformanceFetcher
 from MarketPulsePlatform.providers.models.db.stock_list import DbStockListFetcher
 from MarketPulsePlatform.providers.models.db.stock_ranking import DbStockRankingFetcher
@@ -48,6 +49,7 @@ db_provider = Provider(
         "NewsEvents": DbNewsEventsFetcher,
         "QuantSnapshot": DbQuantSnapshotFetcher,
         "EquityScreener": DbEquityScreenerFetcher,
+        "EquitySearch": DbEquitySearchFetcher,
         "IndustryList": DbIndustryListFetcher,
         "IndustryDatasets": DbIndustryDatasetsFetcher,
         "IndustrySeries": DbIndustrySeriesFetcher,

@@ -61,7 +61,7 @@ function SymbolSelector({ symbol, onSymbolChange }) {
     try {
       // apiClient는 Bearer 토큰을 붙이고 401 시 refresh를 처리한다. raw fetch를 쓰면
       // 인증 게이트(AuthGateMiddleware)에서 401이 나 결과가 조용히 비어버린다.
-      const data = await apiClient.get(`${API_BASE}/stock/search?query=${encodeURIComponent(query)}&limit=8`);
+      const data = await apiClient.get(`${API_BASE}/data/db/EquitySearch?query=${encodeURIComponent(query)}&limit=8`);
       setResults(data.results || data || []);
     } catch {
       const common = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'META', 'TSLA', 'AMZN', 'AMD'];

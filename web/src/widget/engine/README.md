@@ -85,6 +85,7 @@ DB `user_screen_groups` (기본 행: `backend/builtin_screen_groups.json`).
 | `api.transform` | `(rows, ctx) => rows` 또는 `{ rows, meta }` |
 | `api.extra` | 보조 요청 `{ 이름: 경로 }` → `ctx.extra.이름` |
 | `provider` | 데이터 소스의 처음 값 (endpoint 에 `{provider}` 가 있을 때) |
+| `krProvider` | 국내 종목(6자리 코드 · `.KS` · `.KQ`)일 때의 처음 값 — 있으면 고른 소스도 국내 · 해외를 따로 기억한다 (재무제표: 해외 `sec` · 국내 `dart`). DB 옵션 `krProvider` |
 | `keepProvider` | 컨트롤을 바꿔도 고른 데이터 소스를 유지 (기본은 조건이 바뀌면 자동 선택으로 돌아간다 — 국가처럼 후보가 바뀌는 경우). 후보가 조건과 무관한 위젯(실시간 랭킹의 정렬)에 쓴다 |
 | `controls` | 헤더 컨트롤 `[{ name, label, default, kind, options: [{ value, label, params? }], optionsFrom? }]` — `kind`: `seg` `select` `date` `text` |
 | `symbol` | `{ default: 'NVDA' }` — 위젯이 종목 하나를 갖는다 (`{symbol}`) |

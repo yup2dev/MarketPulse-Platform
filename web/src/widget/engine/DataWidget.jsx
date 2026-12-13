@@ -51,6 +51,8 @@ const today = () => {
 };
 
 const EMPTY = [];
+/** 국내 종목 코드 — '005930' · '005930.KS' · '035720.KQ' */
+const KR_SYMBOL = /^\d{6}(\.(KS|KQ))?$/i;
 
 /** 'bar:막대,line:선' → [{ value: 'bar', label: '막대' }, …] — 이름을 안 적으면 뷰 이름 그대로 */
 function parseViews(text) {
@@ -85,7 +87,16 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   //   '/data/{provider}/<model>'  그 모델을 구현한 provider 중에서 고른다
   //   그 밖의 '{provider}'        서버가 알려 주는 후보(응답 extra.results_metadata.candidates) 중에서 — 비우면 자동
   //   '{provider}' 없음           고정 — 실제로 답한 소스를 보여 주기만 한다
-  const [pickedProvider, setProvider] = useStored('provider', null);
+  //   spec.krProvider 가 있으면 국내 종목(6자리 코드)일 때의 처음 값 — 고른 소스도 국내 · 해외를 따로 기억한다
+  //   (재무제표: 해외 = SEC, 국내 = DART — 종목을 바꿔도 맞지 않는 소스로 부르지 않게)
+  const market = spec.krProvider ? (KR_SYMBOL.test(String(symbol || '')) ? 'kr' : 'other') : null;
+  const [storedProvider, setStoredProvider] = useStored('provider', null);
+  const [providerByMarket, setProviderByMarket] = useStored('providerByMarket', null);
+  const pickedProvider = market ? (providerByMarket?.[market] ?? null) : storedProvider;
+  const setProvider = market
+    ? (v) => setProviderByMarket((prev) => ({ ...(prev || {}), [market]: v }))
+    : setStoredProvider;
+  const defaultProvider = market === 'kr' ? spec.krProvider : spec.provider;
   // 보기 전환 (옵션 views = 'bar:막대,line:선' · 'table:표,bar:차트') — 머리줄 토글, 위젯마다 기억한다
   const [pickedView, setPickedView] = useStored('view', null);
   const endpoint = api.endpoint || '';
@@ -95,8 +106,8 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   let provider = '';
   if (model) {
     const ok = pickedProvider && (!registry.length || registry.some((o) => o.value === pickedProvider));
-    provider = ok ? pickedProvider : (spec.provider || registry[0]?.value || '');
-  } else if (switchable) provider = pickedProvider || spec.provider || '';
+    provider = ok ? pickedProvider : (defaultProvider || registry[0]?.value || '');
+  } else if (switchable) provider = pickedProvider || defaultProvider || '';
 
   // endpoint 의 {이름} 자리에 들어갈 값: today · symbol · 컨트롤 값(+ 그 선택지의 params) · 탭 params
   const params = useMemo(() => {

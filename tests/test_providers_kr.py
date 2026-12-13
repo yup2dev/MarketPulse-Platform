@@ -198,3 +198,166 @@ def test_quantlib_validates_before_import():
     with pytest.raises(MpError) as exc:
         execute(quantlib_provider, "OptionPricing", {"option_type": "call", "spot": -1, "strike": 100, "volatility": 0.2, "expiry": "2027-01-01"})
     assert exc.value.status_code == 422
+
+
+# ── DART ───────────────────────────────────────────────
+def _dart_zip(xml: str) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("CORPCODE.xml", xml)
+    return buf.getvalue()
+
+
+DART_CORPS = _dart_zip(
+    "<result><list><corp_code>00126380</corp_code><corp_name>삼성전자</corp_name><stock_code>005930</stock_code></list>"
+    "<list><corp_code>00999999</corp_code><corp_name>비상장</corp_name><stock_code> </stock_code></list></result>"
+)
+Y = date.today().year
+
+
+def _item(sj, account_id, name, this=None, add=None, frm=None, bfe=None):
+    return {"sj_div": sj, "account_id": account_id, "account_nm": name, "thstrm_amount": this, "thstrm_add_amount": add,
+            "frmtrm_amount": frm, "bfefrmtrm_amount": bfe, "currency": "KRW", "rcept_no": "R"}
+
+
+def _dart_reports():
+    """(사업연도, 보고서) → list. 올해 사업보고서는 아직 없다 (013)."""
+    out = {
+        # 작년 사업보고서 — 전기 값(280)이 재작년 보고서의 원래 값(270)을 고친다
+        (Y - 1, "11011"): [
+            _item("IS", "ifrs-full_Revenue", "매출액", "300", frm="280", bfe="250"),
+            _item("IS", "-표준계정코드 미사용-", "영업이익(손실)", "30", frm="28"),
+            _item("IS", "ifrs-full_ProfitLoss", "당기순이익", "20", frm="18", bfe="15"),
+            _item("IS", "ifrs-full_BasicEarningsLossPerShare", "기본주당이익", "1,500"),
+            _item("BS", "ifrs-full_Assets", "자산총계", "1000", frm="900", bfe="800"),
+            _item("CF", "ifrs-full_CashFlowsFromUsedInOperatingActivities", "영업활동현금흐름", "100", frm="90"),
+            _item("CF", "ifrs-full_PurchaseOfPropertyPlantAndEquipment", "유형자산의 취득", "-40", frm="-30"),
+        ],
+        (Y - 2, "11011"): [_item("IS", "ifrs-full_Revenue", "매출액", "270", frm="245")],
+    }
+    # 작년 분기 — 손익은 3개월 값 + 누적, 현금흐름은 누적, 재무상태는 기간 말
+    for code, q3m, cum, ocf, assets in (("11013", "60", "60", "20", "910"), ("11012", "70", "130", "45", "940"), ("11014", "80", "210", "70", "960")):
+        out[(Y - 1, code)] = [
+            _item("IS", "ifrs-full_Revenue", "매출액", q3m, add=cum),
+            _item("BS", "ifrs-full_Assets", "자산총계", assets),
+            _item("CF", "ifrs-full_CashFlowsFromUsedInOperatingActivities", "영업활동현금흐름", ocf),
+        ]
+    return out
+
+
+def dart_http(monkeypatch, reports=None, fs_divs=("CFS",), company=None, corps=DART_CORPS):
+    from MarketPulsePlatform.providers.models.dart.utils import helpers
+
+    monkeypatch.setattr(helpers, "_corps", {"at": 0.0, "map": {}})
+    monkeypatch.setattr(helpers, "_months", {})
+    reports = _dart_reports() if reports is None else reports
+    calls = []
+
+    async def fake_bytes(url, **kw):
+        calls.append((url, kw))
+        return corps
+
+    async def fake_json(url, **kw):
+        p = kw["params"]
+        calls.append((url, kw))
+        if url.endswith("/company.json"):
+            return company or {"status": "000", "acc_mt": "12"}
+        rows = reports.get((int(p["bsns_year"]), p["reprt_code"])) if p["fs_div"] in fs_divs else None
+        return {"status": "000", "list": rows} if rows else {"status": "013", "message": "조회된 데이타가 없습니다."}
+
+    monkeypatch.setattr(http, "amake_bytes_request", fake_bytes)
+    monkeypatch.setattr(http, "amake_json_request", fake_json)
+    return calls
+
+
+DART_KEY = {"dart_api_key": "K"}
+
+
+def test_dart_income_annual_latest_report_wins(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+
+    calls = dart_http(monkeypatch)
+    rows = execute(dart_provider, "IncomeStatement", {"symbol": "005930.KS", "limit": 3}, DART_KEY).to_records()
+    assert calls[0][1]["params"] == {"crtfc_key": "K"} and calls[1][1]["params"]["corp_code"] == "00126380"
+    got = [(r["line_item"], str(r["period_ending"]), r["value"]) for r in rows]
+    assert got == [
+        ("Revenue", f"{Y - 1}-12-31", 300.0), ("Revenue", f"{Y - 2}-12-31", 280.0), ("Revenue", f"{Y - 3}-12-31", 250.0),
+        ("Operating Income", f"{Y - 1}-12-31", 30.0), ("Operating Income", f"{Y - 2}-12-31", 28.0),     # 계정명으로 찾음
+        ("Net Income", f"{Y - 1}-12-31", 20.0), ("Net Income", f"{Y - 2}-12-31", 18.0), ("Net Income", f"{Y - 3}-12-31", 15.0),
+        ("EPS (Basic)", f"{Y - 1}-12-31", 1500.0),
+    ]
+    assert rows[0]["symbol"] == "005930" and rows[0]["fiscal_year"] == str(Y - 1) and rows[0]["fiscal_period"] == "FY"
+    assert rows[0]["report"] == "사업보고서" and rows[0]["fs_div"] == "CFS" and rows[0]["unit"] == "KRW"
+    assert rows[-1]["unit"] == "KRW/shares" and rows[3]["account_name"] == "영업이익(손실)"
+
+
+def test_dart_quarters_three_month_income_and_cumulative_cash_flow(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+
+    dart_http(monkeypatch)
+    rows = execute(dart_provider, "Financials", {"symbol": "005930", "period": "quarter", "limit": 4}, DART_KEY).to_records()
+    pick = lambda stmt, name: [(str(r["period_ending"]), r["value"], r["fiscal_period"]) for r in rows
+                               if r["statement"] == stmt and r["line_item"] == name]
+    assert pick("income", "Revenue") == [
+        (f"{Y - 1}-12-31", 90.0, "Q4"),     # 연간 300 − 3분기 누적 210
+        (f"{Y - 1}-09-30", 80.0, "Q3"), (f"{Y - 1}-06-30", 70.0, "Q2"), (f"{Y - 1}-03-31", 60.0, "Q1"),
+    ]
+    assert pick("cash_flow", "Operating Cash Flow") == [
+        (f"{Y - 1}-12-31", 30.0, "Q4"), (f"{Y - 1}-09-30", 25.0, "Q3"), (f"{Y - 1}-06-30", 25.0, "Q2"), (f"{Y - 1}-03-31", 20.0, "Q1"),
+    ]
+    assert pick("balance", "Total Assets")[0] == (f"{Y - 1}-12-31", 1000.0, "Q4") and len(pick("balance", "Total Assets")) == 4
+    assert pick("income", "EPS (Basic)") == []                       # 주당이익은 Q4 를 만들지 않는다
+    assert pick("cash_flow", "Capital Expenditure") == []            # 분기 보고서에 없다 — 사업보고서 하나로는 Q4 를 못 만든다
+
+
+def test_dart_cash_flow_outflow_positive_and_free_cash_flow(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+
+    dart_http(monkeypatch)
+    rows = execute(dart_provider, "CashFlow", {"symbol": "005930", "limit": 2}, DART_KEY).to_records()
+    got = {(r["line_item"], str(r["period_ending"])): r["value"] for r in rows}
+    assert got[("Capital Expenditure", f"{Y - 1}-12-31")] == 40.0          # 지출은 양수로
+    assert got[("Free Cash Flow", f"{Y - 1}-12-31")] == 60.0 and got[("Free Cash Flow", f"{Y - 2}-12-31")] == 60.0
+    assert rows[-1]["account_id"] == "derived"
+
+
+def test_dart_separate_statements_and_fiscal_month(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+
+    # 연결이 없는 회사 → 별도 · 3월 결산 → 기간 끝은 3월 말
+    reports = {(Y - 1, "11011"): [_item("CIS", "ifrs-full_Revenue", "수익(매출액)", "10")]}
+    dart_http(monkeypatch, reports=reports, fs_divs=("OFS",), company={"status": "000", "acc_mt": "03"})
+    rows = execute(dart_provider, "IncomeStatement", {"symbol": "A005930", "limit": 1}, DART_KEY).to_records()
+    assert [(r["line_item"], str(r["period_ending"]), r["fs_div"]) for r in rows] == [("Revenue", f"{Y - 1}-03-31", "OFS")]
+
+
+def test_dart_errors(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+    from MarketPulsePlatform.core import NotFoundError
+
+    dart_http(monkeypatch)
+    with pytest.raises(MissingCredentialError):
+        execute(dart_provider, "Financials", {"symbol": "005930"}, {})
+    with pytest.raises(NotFoundError):
+        execute(dart_provider, "Financials", {"symbol": "AAPL"}, DART_KEY)            # 국내 종목 코드가 아니다
+    with pytest.raises(NotFoundError):
+        execute(dart_provider, "Financials", {"symbol": "000001"}, DART_KEY)          # 고유번호 목록에 없다
+    with pytest.raises(EmptyDataError):
+        dart_http(monkeypatch, reports={})
+        execute(dart_provider, "Financials", {"symbol": "005930"}, DART_KEY)
+    dart_http(monkeypatch, corps='<?xml version="1.0"?><result><status>010</status><message>등록되지 않은 키</message></result>'.encode())
+    with pytest.raises(UnauthorizedError):
+        execute(dart_provider, "Financials", {"symbol": "005930"}, DART_KEY)
+
+
+def test_dart_helpers():
+    from MarketPulsePlatform.providers.models.dart.utils.helpers import amount, normalize_symbol, period_end, report_keys
+
+    assert [normalize_symbol(s) for s in ("005930", "005930.ks", "A005930", " 035720.KQ ")] == ["005930"] * 3 + ["035720"]
+    assert (amount("1,234"), amount("-5"), amount(""), amount("-"), amount(None)) == (1234.0, -5.0, None, None, None)
+    assert period_end(2025, 12, "Q1") == date(2025, 3, 31) and period_end(2025, 3, "Q3") == date(2024, 12, 31)
+    assert report_keys("annual", 2, date(2026, 5, 1)) == [(2026, "11011"), (2025, "11011"), (2024, "11011")]
+    assert len(report_keys("quarter", 8, date(2026, 5, 1))) == 12

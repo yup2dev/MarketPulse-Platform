@@ -233,5 +233,6 @@
  {"widget_id": "stock-financials", "opt_name": "format", "opt_value": "compact"},
  {"widget_id": "stock-financials", "opt_name": "tab.income.pick", "opt_value": "Revenue,Operating Income,Net Income"},
  {"widget_id": "stock-financials", "opt_name": "tab.balance.pick", "opt_value": "Total Assets,Total Liabilities,Total Equity"},
- {"widget_id": "stock-financials", "opt_name": "tab.cash_flow.pick", "opt_value": "Operating Cash Flow,Capital Expenditure,Free Cash Flow"}
+ {"widget_id": "stock-financials", "opt_name": "tab.cash_flow.pick", "opt_value": "Operating Cash Flow,Capital Expenditure,Free Cash Flow"},
+ {"widget_id": "stock-financials", "opt_name": "krProvider", "opt_value": "dart"}
 ]

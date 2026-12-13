@@ -228,3 +228,26 @@ def industry_dataset_rows(db: Any, run_model: Any, dataset: str, series: Optiona
     rows = [{"date": str(r.get("date"))[:10], "value": r.get("value"), "yoy": r.get("yoy"), "mom": r.get("mom")}
             for r in run_model(ds.provider, ds.model, **params)]
     return sorted(rows, key=lambda r: r["date"]), meta
+
+
+# ── 종목 검색 ────────────────────────────────────────────
+def search_rank(row: dict[str, Any], query: str) -> tuple[int, int, str]:
+    """검색 결과 순서 — 코드가 같음 · 코드로 시작 · 이름으로 시작 · 이름에 들어 있음, 그 안에서 짧은 코드 먼저."""
+    q = query.strip().upper()
+    code, name = str(row["ticker_cd"]).upper(), str(row.get("ticker_nm") or "").upper()
+    if code == q:
+        rank = 0
+    elif code.startswith(q):
+        rank = 1
+    elif name.startswith(q):
+        rank = 2
+    else:
+        rank = 3
+    return rank, len(code), code
+
+
+def search_row(row: dict[str, Any]) -> dict[str, Any]:
+    """마스터 행 → EquitySearch 행."""
+    return {"symbol": row["ticker_cd"], "name": row.get("ticker_nm"), "exchange": row.get("exchange") or None,
+            "currency": row.get("curr") or None, "country": row.get("country") or None,
+            "asset_type": row.get("asset_type") or None}

@@ -179,7 +179,7 @@ sequenceDiagram
 | 구분 | provider |
 |---|---|
 | 무키 공개 API | KRX · Nasdaq · nasdaqtrader · OECD · WSJ · SEC EDGAR |
-| 키 기반 (운영자 키) | FRED · ECOS · KOSIS · FMP · Polygon · Alpha Vantage · Tiingo · EIA · BLS · 한국투자증권(KIS) · Social |
+| 키 기반 (운영자 키) | FRED · ECOS · KOSIS · DART · FMP · Polygon · Alpha Vantage · Tiingo · EIA · BLS · 한국투자증권(KIS) · Social |
 | 사용자 PC 실행 | Yahoo Finance |
 | 적재 DB · 계산 | MarketPulse DB · MarketPulse(백테스트 · 퀀트 · 서버 상태) · QuantLib |
 

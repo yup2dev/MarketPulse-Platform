@@ -28,7 +28,7 @@ import SplitPaneLayout, {
 import DashboardPane from './DashboardPane';
 import WidgetMenu from '../../widget/render/WidgetMenu';
 
-import StockSelectorModal from '../../common/components/StockSelectorModal';
+import SymbolPicker from '../../common/components/SymbolPicker';
 import StrategyPicker from '../../widget/widgets/backtest/StrategyPicker';
 import QuantWorkflow from '../../widget/widgets/quant/QuantWorkflow';
 
@@ -372,13 +372,18 @@ function DashboardScreen({ pathname, config, menus }) {
               {isDashboard && wsLoading && (
                 <span className="text-[10px] text-gray-600 animate-pulse">동기화 중...</span>
               )}
-              {config.needsSymbol && (
-                <StockSelectorModal
+              {/* 종목 분석 화면 — 머리줄에서 종목을 고른다. 주소(?symbol=)도 따라가 새로고침 · 공유 링크가 같은 종목 */}
+              {config.needsSymbol && !isDashboard && (
+                <SymbolPicker
                   symbol={symbol}
-                  onSelect={(s) => {
-                    const sym = s.symbol || s;
+                  onSelect={(sym) => {
                     setSymbol(sym);
                     setLastSymbol(sym);
+                    setSearchParams((prev) => {
+                      const next = new URLSearchParams(prev);
+                      next.set('symbol', sym);
+                      return next;
+                    }, { replace: true });
                   }}
                 />
               )}

@@ -795,6 +795,7 @@ function buildSpec(def) {
   const byTab = {};   // 'tab.<탭 코드>.<이름>' — 그 탭만의 뷰·요청·옵션
   const optionsFrom = {};
   let provider = null;
+  let krProvider = null;   // 국내 종목(6자리 코드)일 때의 데이터 소스 처음 값 (재무제표 → dart)
   let keepProvider = false;   // 컨트롤(정렬 등)을 바꿔도 고른 데이터 소스를 유지 — 후보가 조건과 무관할 때
   let shared;   // 화면 변수 이름들 — 같은 이름을 쓰는 위젯이 값을 같이 따른다 (widget/engine/shared.js)
   let highlight;   // '화면 변수:값' — 그 변수가 이 값이면 패널 테두리를 강조 (퀀트 워크플로 단계)
@@ -808,6 +809,7 @@ function buildSpec(def) {
       const [endpoint, value = 'value', label = 'label', keep] = String(v).split('|');
       optionsFrom[k.slice('optionsFrom.'.length)] = { endpoint, value, label, keep: keep === 'keep' };
     } else if (k === 'provider') provider = String(v);
+    else if (k === 'krProvider') krProvider = String(v);
     else if (k === 'shared') shared = String(v).split(',').map((s) => s.trim()).filter(Boolean);
     else if (k === 'keepProvider') keepProvider = v === true || v === 'true';
     else if (k === 'highlight') {
@@ -888,6 +890,7 @@ function buildSpec(def) {
     },
     // 데이터 소스의 처음 값 (endpoint 에 {provider} 가 있을 때). 비우면 서버가 고른다
     provider: provider || undefined,
+    krProvider: krProvider || undefined,
     keepProvider,
     shared,
     highlight,
