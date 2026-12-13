@@ -30,17 +30,19 @@ ROUTER_PACKAGES = ("MarketPulsePlatform.app.api",)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     import asyncio
 
-    from MarketPulsePlatform.app.deps import get_app_sessions, get_registry
+    from MarketPulsePlatform.app.deps import get_app_sessions, get_data_sessions, get_registry
+    from MarketPulsePlatform.app.services.alerts import alert_loop
     from MarketPulsePlatform.app.services.data_catalog import sync_on_startup
 
     from MarketPulsePlatform.core.common.monitor import sampler_loop
 
     await asyncio.to_thread(sync_on_startup, get_app_sessions(), get_registry())
-    sampler = asyncio.create_task(sampler_loop())
+    tasks = [asyncio.create_task(sampler_loop()), asyncio.create_task(alert_loop(get_app_sessions(), get_data_sessions(), get_settings().alert_check_minutes))]
     try:
         yield
     finally:
-        sampler.cancel()
+        for task in tasks:
+            task.cancel()
 
 
 def _error(exc: MpError) -> JSONResponse:

@@ -114,8 +114,8 @@
  {"code_group": "TAB_FILTER", "code": "watchlist_tickers", "name": "내 관심 종목이 들어 있는 행만", "attr": null, "sort_seq": 10, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "feed_news", "name": "뉴스 · 공시 목록에서 뉴스만", "attr": null, "sort_seq": 20, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "feed_filings", "name": "뉴스 · 공시 목록에서 공시만", "attr": null, "sort_seq": 30, "use_yn": "Y"},
- {"code_group": "TAB_FILTER", "code": "filings_periodic", "name": "공시 표에서 정기 보고서(10-K · 10-Q)만", "attr": null, "sort_seq": 40, "use_yn": "Y"},
- {"code_group": "TAB_FILTER", "code": "filings_current", "name": "공시 표에서 수시 보고서(8-K 등)만", "attr": null, "sort_seq": 50, "use_yn": "Y"},
+ {"code_group": "TAB_FILTER", "code": "filings_periodic", "name": "공시 표에서 정기 보고서(10-K · 10-Q · 사업 · 반기 · 분기보고서)만", "attr": null, "sort_seq": 40, "use_yn": "Y"},
+ {"code_group": "TAB_FILTER", "code": "filings_current", "name": "공시 표에서 수시 공시(8-K · 주요사항 등)만", "attr": null, "sort_seq": 50, "use_yn": "Y"},
  {"code_group": "SCREEN_VAR", "code": "symbol", "name": "종목 (페이지에서 고른 티커)", "attr": null, "sort_seq": 10, "use_yn": "Y"},
  {"code_group": "SCREEN_VAR", "code": "period", "name": "기간 (위젯 헤더의 기간 선택)", "attr": null, "sort_seq": 20, "use_yn": "Y"},
  {"code_group": "CREDENTIAL_FIELD", "code": "api_key", "name": "API Key", "attr": null, "sort_seq": 10, "use_yn": "Y"},
@@ -124,5 +124,6 @@
  {"code_group": "TRANSFORM", "code": "statement_grid", "name": "재무제표 — 계정 × 기간 표 (기간 열은 데이터에서)", "attr": null, "sort_seq": 360, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "stmt_income", "name": "재무제표 표에서 손익계산서만", "attr": null, "sort_seq": 60, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "stmt_balance", "name": "재무제표 표에서 재무상태표만", "attr": null, "sort_seq": 70, "use_yn": "Y"},
- {"code_group": "TAB_FILTER", "code": "stmt_cash_flow", "name": "재무제표 표에서 현금흐름표만", "attr": null, "sort_seq": 80, "use_yn": "Y"}
+ {"code_group": "TAB_FILTER", "code": "stmt_cash_flow", "name": "재무제표 표에서 현금흐름표만", "attr": null, "sort_seq": 80, "use_yn": "Y"},
+ {"code_group": "TAB_FILTER", "code": "stmt_ratios", "name": "재무제표 표에서 재무비율만", "attr": null, "sort_seq": 90, "use_yn": "Y"}
 ]

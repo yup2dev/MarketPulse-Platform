@@ -7,6 +7,9 @@
              → {status, list: [{sj_div, account_id, account_nm, thstrm_amount, thstrm_add_amount,
                                 frmtrm_amount, bfefrmtrm_amount, currency, rcept_no, …}]}
   보고서     11013 1분기 · 11012 반기 · 11014 3분기 · 11011 사업보고서.  fs_div  CFS 연결 · OFS 별도
+  공시 목록  GET /api/list.json?crtfc_key=&corp_code=&bgn_de=&end_de=&pblntf_ty=&page_no=&page_count=(≤100)
+             → {status, total_page, list: [{report_nm, rcept_no, flr_nm, rcept_dt, rm, …}]}
+             pblntf_ty  A 정기 · B 주요사항 · C 발행 · D 지분 · E 기타 · F 외부감사 · I 거래소 · J 공정위
   상태       000 정상 · 013 데이터 없음 · 010/011/012/901 키 오류 · 020 호출 한도 · 그 밖은 오류.  키는 무료 (하루 2만 회)
 
 재무제표 만들기 (statement_rows):
@@ -36,12 +39,24 @@ BASE_URL = "https://opendart.fss.or.kr/api"
 CORP_CODE_URL = f"{BASE_URL}/corpCode.xml"
 COMPANY_URL = f"{BASE_URL}/company.json"
 STATEMENTS_URL = f"{BASE_URL}/fnlttSinglAcntAll.json"
+LIST_URL = f"{BASE_URL}/list.json"
+VIEWER_URL = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept_no}"
 CORPS_TTL = 24 * 60 * 60
 CONCURRENCY = 4   # 한 번에 보내는 재무제표 요청 수
+PAGE_SIZE = 100   # 공시 목록 한 쪽 (DART 최대)
+MAX_PAGES = 5
 
 PERIOD_CHOICES = ["annual", "quarter"]
 FS_DIV_CHOICES = ["CFS", "OFS"]
 STATEMENT_CHOICES = ["income", "balance", "cash_flow"]
+
+#: 공시 유형 (pblntf_ty) → 이름
+FILING_TYPES = {"A": "정기공시", "B": "주요사항보고", "C": "발행공시", "D": "지분공시", "E": "기타공시",
+                "F": "외부감사관련", "G": "펀드공시", "H": "자산유동화", "I": "거래소공시", "J": "공정위공시"}
+FILING_TYPE_CHOICES = list(FILING_TYPES)
+#: 유형을 안 주면 — 지분공시(D: 임원 · 주요주주 주식 보고가 대부분)와 펀드 · 유동화 · 공정위는 뺀다
+DEFAULT_FILING_TYPES = ["A", "B", "C", "E", "F", "I"]
+PERIODIC_REPORTS = ("사업보고서", "반기보고서", "분기보고서")
 
 ANNUAL = "11011"
 #: 보고서 코드 → 회계 기간 (사업보고서 = FY)
@@ -376,3 +391,44 @@ def require_rows(rows: list[dict[str, Any]], symbol: str, what: str) -> list[dic
     if not rows:
         raise EmptyDataError(f"{symbol}: DART {what} 데이터가 없습니다.")
     return rows
+
+
+# ── 공시 목록 ───────────────────────────────────────────────
+def filing_types(form_type: Optional[str]) -> list[str]:
+    """'A,B' → ['A', 'B']. DART 공시 유형이 아닌 값(10-K 같은 SEC 서식)은 버린다 — 하나도 없으면 기본 유형."""
+    parts = [p.strip().upper() for p in str(form_type or "").split(",")]
+    return [p for p in parts if p in FILING_TYPES] or list(DEFAULT_FILING_TYPES)
+
+
+def report_kind(report_nm: str) -> str:
+    """'[기재정정]사업보고서 (2024.12)' → '사업보고서'. 앞 꼬리표 · 뒤 기준월을 뗀다."""
+    text = re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", report_nm or "")
+    return re.sub(r"\s*\([^)]*\)\s*$", "", text).strip()
+
+
+def filing_row(item: dict[str, Any], symbol: str) -> Optional[dict[str, Any]]:
+    """list.json 한 줄 → CompanyFilings 행. 날짜가 없으면 None."""
+    d = str(item.get("rcept_dt") or "")
+    if not re.fullmatch(r"\d{8}", d):
+        return None
+    kind = report_kind(item.get("report_nm", ""))
+    return {"symbol": symbol, "filing_date": f"{d[:4]}-{d[4:6]}-{d[6:]}", "form_type": kind,
+            "title": (item.get("report_nm") or "").strip(), "url": VIEWER_URL.format(rcept_no=item.get("rcept_no")),
+            "rcept_no": item.get("rcept_no"), "filer": item.get("flr_nm"), "remark": item.get("rm") or None,
+            "periodic": kind in PERIODIC_REPORTS, "corp_name": item.get("corp_name")}
+
+
+async def fetch_filings(corp_code: str, api_key: str, start: date, end: date, types: list[str], limit: int) -> list[dict[str, Any]]:
+    """기간 · 유형의 공시 — 유형마다 쪽을 넘겨 모아 최근 순 limit 개."""
+    out: list[dict[str, Any]] = []
+    for kind in types:
+        for page in range(1, MAX_PAGES + 1):
+            params = {"crtfc_key": api_key, "corp_code": corp_code, "bgn_de": start.strftime("%Y%m%d"),
+                      "end_de": end.strftime("%Y%m%d"), "pblntf_ty": kind, "page_no": str(page), "page_count": str(PAGE_SIZE)}
+            body = await http.amake_json_request(LIST_URL, params=params, timeout=20)
+            items = check_status(body)
+            out += items
+            if len(items) < PAGE_SIZE or page >= int(body.get("total_page") or 1) or len(out) >= limit * len(types):
+                break
+    out.sort(key=lambda i: (str(i.get("rcept_dt") or ""), str(i.get("rcept_no") or "")), reverse=True)
+    return out[:limit]

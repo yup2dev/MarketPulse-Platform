@@ -1,9 +1,9 @@
 [
  {"widget_id": "yield-curve", "tab_seq": 0, "tab_code": "curve", "label": "국채 수익률 곡선", "filter": null, "empty_text": null},
  {"widget_id": "yield-curve", "tab_seq": 1, "tab_code": "trend", "label": "추이", "filter": null, "empty_text": null},
- {"widget_id": "stock-filings", "tab_seq": 0, "tab_code": "all", "label": "SEC 공시", "filter": null, "empty_text": null},
- {"widget_id": "stock-filings", "tab_seq": 1, "tab_code": "periodic", "label": "10-K · 10-Q", "filter": "filings_periodic", "empty_text": "{symbol} 정기 보고서가 없어요"},
- {"widget_id": "stock-filings", "tab_seq": 2, "tab_code": "current", "label": "8-K", "filter": "filings_current", "empty_text": "{symbol} 수시 보고서가 없어요"},
+ {"widget_id": "stock-filings", "tab_seq": 0, "tab_code": "all", "label": "전체", "filter": null, "empty_text": null},
+ {"widget_id": "stock-filings", "tab_seq": 1, "tab_code": "periodic", "label": "정기 보고서", "filter": "filings_periodic", "empty_text": "{symbol} 정기 보고서가 없어요"},
+ {"widget_id": "stock-filings", "tab_seq": 2, "tab_code": "current", "label": "수시 공시", "filter": "filings_current", "empty_text": "{symbol} 수시 공시가 없어요"},
  {"widget_id": "bt-compare", "tab_seq": 0, "tab_code": "pnl", "label": "누적 손익", "filter": null, "empty_text": null},
  {"widget_id": "bt-compare", "tab_seq": 1, "tab_code": "table", "label": "성과 비교", "filter": null, "empty_text": null},
  {"widget_id": "quant-factor-returns", "tab_seq": 0, "tab_code": "ls", "label": "롱숏 누적 수익", "filter": null, "empty_text": null},
@@ -34,5 +34,6 @@
  {"widget_id": "batch-runs", "tab_seq": 1, "tab_code": "failed", "label": "실패", "filter": null, "empty_text": "실패한 실행이 없어요"},
  {"widget_id": "stock-financials", "tab_seq": 0, "tab_code": "income", "label": "손익계산서", "filter": "stmt_income", "empty_text": null},
  {"widget_id": "stock-financials", "tab_seq": 1, "tab_code": "balance", "label": "재무상태표", "filter": "stmt_balance", "empty_text": null},
- {"widget_id": "stock-financials", "tab_seq": 2, "tab_code": "cash_flow", "label": "현금흐름표", "filter": "stmt_cash_flow", "empty_text": null}
+ {"widget_id": "stock-financials", "tab_seq": 2, "tab_code": "cash_flow", "label": "현금흐름표", "filter": "stmt_cash_flow", "empty_text": null},
+ {"widget_id": "stock-financials", "tab_seq": 3, "tab_code": "ratios", "label": "재무비율", "filter": "stmt_ratios", "empty_text": "{symbol} 재무비율을 계산할 계정이 없어요"}
 ]

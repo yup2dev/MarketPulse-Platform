@@ -151,6 +151,7 @@ def test_refresh_without_cookie_is_401(client):
 def test_access_token_is_not_a_refresh_token(client):
     register(client)
     access = login(client).json()["access_token"]
+    client.cookies.clear()                       # 로그인이 준 refresh 쿠키를 지우고 access 토큰만 (httpx2 는 같은 이름 쿠키를 둘 다 보낸다)
     client.cookies.set(COOKIE, access, path="/api/auth")
     assert code(client.post("/api/auth/refresh")) == "invalid_token"
 

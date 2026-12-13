@@ -55,13 +55,18 @@ def model_schema(provider: str, model: str) -> dict[str, Any]:
 
 async def run_model(provider: str, model: str, request: Request, ctx: CommandContext) -> dict[str, Any]:
     """등록 모델 또는 가공용 Data 하나를 조회한다 — 위젯이 늘 붙이는 파라미터(symbol · ticker · period · 화면 변수)는 받아 준다."""
+    return await run_query(provider, model, dict(request.query_params), ctx)
+
+
+async def run_query(provider: str, model: str, raw: dict[str, Any], ctx: CommandContext) -> dict[str, Any]:
+    """run_model 의 몸통 — 쿼리 문자열 대신 dict 를 받는다 (Copilot 도구도 이 길로 부른다)."""
     registry = get_registry()
     process, source = None, model
     if model not in registry.get(provider).fetcher_dict:
         process, source = registry.process_source(provider, model)       # 없으면 404 not_found
     fetcher = registry.fetcher(provider, source)
     await ctx.check(provider, model, fetcher.target)
-    params, (start, end), dropped = normalize_params(fetcher, dict(request.query_params))
+    params, (start, end), dropped = normalize_params(fetcher, raw)
     if process is None:
         res = await ctx.executor.execute(provider, model, params, ctx.credentials, user_id=ctx.user_id)
     else:

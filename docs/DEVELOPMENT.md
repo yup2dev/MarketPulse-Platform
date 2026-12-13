@@ -78,6 +78,10 @@ copy .env.example .env                              # 키 채우기
 | `SECRET_KEY` | 로그인 토큰(HS256) 서명 키. **운영에서는 반드시** |
 | `AUTH_COOKIE_NAME` | 새로 고침 쿠키 이름 (기본 `refresh_token`, 경로 `/api/auth`) |
 | `WIDGET_GATE` · `WIDGET_GATE_LOCAL` | 위젯에 없는 데이터 호출 — `off` · `log`(서버 기본) · `enforce`(local 기본, 404 `api_not_registered`) |
+| `ANTHROPIC_BASE_URL` · `ANTHROPIC_AUTH_TOKEN` | 화면 Copilot 패널이 부를 Claude 게이트웨이(프록시)와 그 토큰. 없으면(`ANTHROPIC_API_KEY` 도 없으면) 패널은 MCP 연결 안내만 보인다 |
+| `COPILOT_MODEL` · `COPILOT_HOURLY_LIMIT` | 패널 모델(기본 `claude-opus-5-5`) · 사용자당 시간당 질문 수(기본 30) |
+| `MCP_TOKEN_EXPIRE_DAYS` · `MCP_HOURLY_LIMIT` | MCP 연결 토큰 수명(기본 30일) · 사용자당 시간당 도구 호출 수(기본 300) |
+| `ALERT_CHECK_MINUTES` | 가격 알림 전체 검사 주기(기본 15분, 0 = 끔) |
 
 로그인: `POST /api/auth/login` 이 준 `access_token` 을 `Authorization: Bearer <토큰>` 으로 붙인다. 없으면 익명이다. 관리자는 `users.role = 'admin'`.
 
@@ -102,6 +106,31 @@ copy .env.example .env                              # 키 채우기
 
 쓰기: `/api/strategies` · `/api/quant-portfolios` (전략 · 종목 묶음), `/api/backtest/items` · `/runs` (백테스트 랩 저장소).
 백테스트 엔진은 numpy · pandas 를 계산할 때 import 한다 (`pip install .[backtest]`).
+
+## 내 데이터 — 관심종목 · 포트폴리오 · 알림 · 스크리너 · Copilot
+
+모두 로그인한 사용자 것이다. 시세는 데이터 DB 의 마지막 일별 종가(`app/services/quotes.py`), 원화 환산은 `USDKRW` 일별 환율.
+
+| 경로 | 쓰임 | 화면 |
+|---|---|---|
+| `/api/watchlist` | 묶음 CRUD · 종목 넣고 빼기 · `my-tickers` · `quick-add` · `quick-remove` (머리줄 ☆) | Portfolio › Watchlist |
+| `/api/user-portfolio` | 포트폴리오 · 거래(BUY · SELL · DIVIDEND) → 보유(평균 단가법) · 요약 · 비중 · 성과 (`app/services/portfolio.py`) | Portfolio › Holdings |
+| `/api/alerts` | 가격 · 등락률 알림 — 한 번 울리면 꺼진다. 앱이 `ALERT_CHECK_MINUTES` 마다, 사용자가 목록을 열 때 검사 (`app/services/alerts.py`) · `unread` = 머리줄 종 배지 | Portfolio › Alerts |
+| `/api/screener` | 조건 검색(`/fields` 의 범위 칸 · 시장 · 섹터 · 정렬) · 프리셋 · 저장한 조건 | Screener |
+| `/api/mcp` | MCP 서버(Streamable HTTP · 상태 없음) — 사용자 자신의 Claude 가 읽기 도구(`list_models` · `describe_model` · `get_data` · `my_watchlists` · `my_portfolios`)를 부른다 (`app/api/mcp.py`) | 머리줄 ✦ › 내 Claude 로 쓰기 |
+| `/api/copilot` | `status` · `mcp-token`(MCP 연결 토큰) · `chat`(SSE, 게이트웨이가 있을 때) — 패널은 위젯도 만든다 (`app/services/copilot.py`) | 머리줄 ✦ |
+
+- 스크리너 프리셋은 `quant_factor_catalog` 의 `category='screen'` 행이다 (`params` = 조건 JSON).
+- 서버에는 Anthropic 키를 두지 않는다. 기본은 MCP — Copilot 패널의 "연결 토큰 만들기"가 아래 명령을 보여 준다.
+
+  ```bash
+  claude mcp add --transport http marketpulse https://<API 주소>/api/mcp --header "Authorization: Bearer <MCP 토큰>"
+  ```
+  Claude Desktop 은 `npx mcp-remote <주소> --header Authorization:${MP_AUTH}` 로 붙인다 (패널이 설정 JSON 을 준다).
+- 화면 패널은 `ANTHROPIC_BASE_URL` 게이트웨이(사내 LLM 게이트웨이 · Bedrock/Vertex 프록시 등)가 있을 때 켠다.
+  개인 Claude 구독(Pro · Max) 로그인을 프록시로 돌려 여러 사용자에게 쓰게 하지 않는다 — 구독은 본인 사용용이다.
+- 두 길 모두 도구가 부르는 데이터는 `/api/data/{p}/{m}` 과 같은 길(`run_query`)을 지난다 — 게이트 · 캐시 · 오류가 같다.
+  운영자 키가 갖춰진 provider 의 모델만 카탈로그에 싣는다.
 
 ## 기준 데이터 — 코드가 아니라 DB 행
 

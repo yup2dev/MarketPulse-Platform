@@ -39,6 +39,31 @@ export const SCREENS = {
   },
   // 머리줄 왼쪽에 전략 드롭다운 (widget/widgets/backtest/StrategyPicker)
   '/backtest': { needsStrategy: true },
+  // 내 자산 — 탭마다 위젯 하나가 화면을 채운다
+  '/portfolio': {
+    tabs: {
+      holdings: {
+        defaultWidgets: [{ id: 'my-portfolio-1', type: 'my-portfolio', x: 0, y: 0, w: 12, h: 18 }],
+        widgets: [{ id: 'my-portfolio', name: 'Portfolio', description: 'Holdings, P&L, allocation and performance from your trades' }],
+      },
+      watchlist: {
+        defaultWidgets: [{ id: 'my-watchlist-1', type: 'my-watchlist', x: 0, y: 0, w: 12, h: 12 }],
+        widgets: [{ id: 'my-watchlist', name: 'Watchlist', description: 'Watchlist groups with last close and change' }],
+      },
+      alerts: {
+        defaultWidgets: [{ id: 'my-alerts-1', type: 'my-alerts', x: 0, y: 0, w: 12, h: 14 }],
+        widgets: [{ id: 'my-alerts', name: 'Alerts', description: 'Price and daily-change alerts with history' }],
+      },
+    },
+  },
+  '/screener': {
+    tabs: {
+      screen: {
+        defaultWidgets: [{ id: 'stock-screener-1', type: 'stock-screener', x: 0, y: 0, w: 12, h: 16 }],
+        widgets: [{ id: 'stock-screener', name: 'Screener', description: 'Filter stocks by returns, trade value, sector and valuation' }],
+      },
+    },
+  },
   '/admin': {},
 };
 

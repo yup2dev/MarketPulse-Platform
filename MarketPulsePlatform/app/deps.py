@@ -102,6 +102,16 @@ def get_db() -> Iterator[Session]:
         yield db
 
 
+def get_data_db() -> Iterator[Optional[Session]]:
+    """데이터 DB 세션 (시세 · 종목 마스터) — DATABASE_URL 이 없으면 None."""
+    factory = get_data_sessions()
+    if factory is None:
+        yield None
+        return
+    with factory() as db:
+        yield db
+
+
 def get_current_user(user_id: Optional[str] = Depends(get_user_id), db: Session = Depends(get_db)) -> User:
     """로그인이 필요한 경로 — 토큰이 없으면 401 auth_required, 사용자가 지워졌으면 401 invalid_token, 비활성이면 403."""
     if user_id is None:

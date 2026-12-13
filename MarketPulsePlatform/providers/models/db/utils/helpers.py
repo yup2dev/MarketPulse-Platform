@@ -14,7 +14,13 @@ from MarketPulsePlatform.providers.models.db.utils.schema import (
 RANGE_FIELDS = (
     "market_cap", "beta", "pe_ratio", "pb_ratio", "roe", "roa", "profit_margin",
     "debt_to_equity", "current_ratio", "quick_ratio",
+    "price", "change_1d", "return_1w", "return_1m", "return_3m", "return_6m", "return_1y", "trade_value",
 )
+#: 기간별 수익률 표(mbs_in_stk_period_rtn)의 기간 → 스크리너 칸 (%)
+PERIOD_RETURN_FIELDS = {"1d": "change_1d", "1w": "return_1w", "1mo": "return_1m", "3mo": "return_3m", "6mo": "return_6m", "1y": "return_1y"}
+#: 정렬할 수 있는 칸
+SCREENER_SORTS = ["trade_value", "market_cap", "change_1d", "return_1w", "return_1m", "return_3m", "return_6m", "return_1y",
+                  "price", "pe_ratio", "pb_ratio", "roe", "name"]
 
 
 # ── 값 ──────────────────────────────────────────────────
@@ -107,6 +113,33 @@ def stock_list_row(item: dict[str, Any]) -> dict[str, Any]:
         "country": item.get("country"),
         "is_active": item.get("is_active") is not False,   # 비어 있으면 활성
     }
+
+
+def period_returns(rows: list[Any]) -> dict[str, dict[str, Any]]:
+    """기간별 수익률 행 → 종목 → {price, change_1d … return_1y, trade_value, volume, price_date}. 가격 · 거래대금은 1d 행."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        field = PERIOD_RETURN_FIELDS.get(r.period)
+        if field is None:
+            continue
+        d = out.setdefault(r.stk_cd, {})
+        d[field] = to_float(r.change_rate)
+        if r.period == "1d" or "price" not in d:
+            d["price"] = to_float(r.close_price)
+            d["price_date"] = r.base_ymd
+        if r.period == "1d":
+            d["trade_value"] = to_float(r.trade_value)
+            d["volume"] = r.volume
+    return out
+
+
+def screener_sorted(rows: list[dict[str, Any]], sort_by: str, ascending: bool) -> list[dict[str, Any]]:
+    """정렬 — 값이 없는 행은 늘 뒤로."""
+    if sort_by == "name":
+        return sorted(rows, key=lambda r: str(r.get("name") or r["symbol"]), reverse=not ascending)
+    have = [r for r in rows if r.get(sort_by) is not None]
+    rest = [r for r in rows if r.get(sort_by) is None]
+    return sorted(have, key=lambda r: r[sort_by], reverse=not ascending) + rest
 
 
 def screener_matches(row: dict[str, Any], q: Any) -> bool:

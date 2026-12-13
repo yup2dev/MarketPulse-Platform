@@ -248,6 +248,14 @@ def _dart_reports():
     return out
 
 
+DART_FILINGS = {
+    "A": [{"report_nm": "분기보고서 (2026.09)", "rcept_no": "20261114000001", "flr_nm": "삼성전자", "rcept_dt": "20261114", "rm": ""}],
+    "B": [{"report_nm": "[기재정정]주요사항보고서(자기주식취득결정)", "rcept_no": "20261201000002", "flr_nm": "삼성전자",
+           "rcept_dt": "20261201", "rm": "유"}],
+    "D": [{"report_nm": "임원ㆍ주요주주특정증권등소유상황보고서", "rcept_no": "20261210000003", "flr_nm": "홍길동", "rcept_dt": "20261210"}],
+}
+
+
 def dart_http(monkeypatch, reports=None, fs_divs=("CFS",), company=None, corps=DART_CORPS):
     from MarketPulsePlatform.providers.models.dart.utils import helpers
 
@@ -265,6 +273,9 @@ def dart_http(monkeypatch, reports=None, fs_divs=("CFS",), company=None, corps=D
         calls.append((url, kw))
         if url.endswith("/company.json"):
             return company or {"status": "000", "acc_mt": "12"}
+        if url.endswith("/list.json"):
+            rows = DART_FILINGS.get(p["pblntf_ty"])
+            return {"status": "000", "total_page": 1, "list": rows} if rows else {"status": "013", "message": "없음"}
         rows = reports.get((int(p["bsns_year"]), p["reprt_code"])) if p["fs_div"] in fs_divs else None
         return {"status": "000", "list": rows} if rows else {"status": "013", "message": "조회된 데이타가 없습니다."}
 
@@ -361,3 +372,46 @@ def test_dart_helpers():
     assert period_end(2025, 12, "Q1") == date(2025, 3, 31) and period_end(2025, 3, "Q3") == date(2024, 12, 31)
     assert report_keys("annual", 2, date(2026, 5, 1)) == [(2026, "11011"), (2025, "11011"), (2024, "11011")]
     assert len(report_keys("quarter", 8, date(2026, 5, 1))) == 12
+
+
+def test_dart_financials_include_ratios(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+
+    dart_http(monkeypatch)
+    rows = execute(dart_provider, "Financials", {"symbol": "005930", "limit": 2}, DART_KEY).to_records()
+    ratios = {(r["line_item"], str(r["period_ending"])): r["value"] for r in rows if r["statement"] == "ratios"}
+    assert ratios[("Operating Margin", f"{Y - 1}-12-31")] == 10.0          # 30 / 300
+    assert ratios[("ROA", f"{Y - 1}-12-31")] == 2.0                         # 20 / 1000
+    assert ratios[("Revenue Growth", f"{Y - 1}-12-31")] == round((300 / 280 - 1) * 100, 2)
+    assert ratios[("FCF Margin", f"{Y - 1}-12-31")] == 20.0                 # (100 − 40) / 300
+    assert all(r["unit"] == "%" and r["fs_div"] == "CFS" for r in rows if r["statement"] == "ratios")
+
+
+def test_ratio_rows_quarter_annualizes_and_skips_bad_denominators():
+    from MarketPulsePlatform.core.common.ratios import ratio_rows
+
+    rows = [
+        {"symbol": "X", "statement": "income", "period_ending": "2026-03-31", "line_item": "Net Income", "value": 10.0},
+        {"symbol": "X", "statement": "balance", "period_ending": "2026-03-31", "line_item": "Total Equity", "value": 200.0},
+        {"symbol": "X", "statement": "income", "period_ending": "2025-12-31", "line_item": "Net Income", "value": 10.0},
+        {"symbol": "X", "statement": "balance", "period_ending": "2025-12-31", "line_item": "Total Equity", "value": -5.0},
+    ]
+    got = [(r["line_item"], r["period_ending"], r["value"]) for r in ratio_rows(rows, "quarter")]
+    assert got == [("ROE", "2026-03-31", 20.0)]                              # 10 × 4 / 200, 자본 잠식 기간은 비운다
+
+
+def test_dart_company_filings(monkeypatch):
+    from MarketPulsePlatform.providers.models.dart import dart_provider
+
+    calls = dart_http(monkeypatch)
+    rows = execute(dart_provider, "CompanyFilings", {"symbol": "005930", "form_type": "10-K,10-Q"}, DART_KEY).to_records()
+    asked = [c[1]["params"]["pblntf_ty"] for c in calls if c[0].endswith("/list.json")]
+    assert asked == ["A", "B", "C", "E", "F", "I"]                          # SEC 서식은 무시 — 지분공시(D) 뺀 기본 유형
+    assert [(str(r["filing_date"]), r["form_type"], r["periodic"]) for r in rows] == [
+        ("2026-12-01", "주요사항보고서", False), ("2026-11-14", "분기보고서", True),
+    ]
+    assert rows[0]["url"].endswith("rcpNo=20261201000002") and rows[0]["title"].startswith("[기재정정]")
+    rows = execute(dart_provider, "CompanyFilings", {"symbol": "005930", "form_type": "d"}, DART_KEY).to_records()
+    assert [r["filer"] for r in rows] == ["홍길동"]
+    with pytest.raises(EmptyDataError):
+        execute(dart_provider, "CompanyFilings", {"symbol": "005930", "form_type": "J"}, DART_KEY)

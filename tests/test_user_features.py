@@ -1,0 +1,173 @@
+"""관심종목 · 포트폴리오 · 알림 · 스크리너 — 앱 DB(메모리) + 데이터 DB(임시 파일, 시세 · 마스터)."""
+from datetime import date, timedelta
+
+import pytest
+
+from MarketPulsePlatform.app import deps
+from MarketPulsePlatform.app.db.session import make_session_factory
+from MarketPulsePlatform.providers.models.db.utils import schema as s
+
+D1, D2 = date(2026, 12, 10), date(2026, 12, 11)
+
+
+@pytest.fixture
+def data_db(tmp_path, monkeypatch):
+    path = tmp_path / "data.db"
+    factory = make_session_factory(f"sqlite:///{path}")
+    s.Base.metadata.create_all(factory.kw["bind"])
+    with factory() as db:
+        db.add_all([
+            s.MBS_IN_STBD_MST(ticker_cd="AAPL", ticker_nm="Apple", asset_type="stock", sector="Technology", curr="USD", is_active=True),
+            s.MBS_IN_STBD_MST(ticker_cd="005930", ticker_nm="삼성전자", asset_type="stock", sector="Technology", exchange="KOSPI",
+                              curr="KRW", is_active=True),
+            s.MBS_IN_STBD_MST(ticker_cd="000660", ticker_nm="SK하이닉스", asset_type="stock", sector="Technology", exchange="KOSPI",
+                              curr="KRW", is_active=True),
+            s.MBS_IN_STK_STBD(stk_cd="AAPL", stk_nm="Apple", curr="USD", close_price=100, change_rate=1.0, base_ymd=D1),
+            s.MBS_IN_STK_STBD(stk_cd="AAPL", stk_nm="Apple", curr="USD", close_price=110, change_rate=10.0, base_ymd=D2),
+            s.MBS_IN_STK_STBD(stk_cd="005930", stk_nm="삼성전자", curr="KRW", close_price=70000, change_rate=0.0, base_ymd=D1),
+            s.MBS_IN_STK_STBD(stk_cd="005930", stk_nm="삼성전자", curr="KRW", close_price=63000, change_rate=-10.0, base_ymd=D2),
+            s.MBS_IN_FX_STBD(fx_cd="USDKRW", base_curr="USD", quote_curr="KRW", rate=1400, base_ymd=D1),
+            s.MBS_IN_FX_STBD(fx_cd="USDKRW", base_curr="USD", quote_curr="KRW", rate=1500, base_ymd=D2),
+            s.MBS_IN_STK_PERIOD_RTN(stk_cd="005930", period="1d", curr="KRW", base_ymd=D2, close_price=63000, change_rate=-10.0, trade_value=9e12),
+            s.MBS_IN_STK_PERIOD_RTN(stk_cd="005930", period="1mo", curr="KRW", base_ymd=D2, close_price=63000, change_rate=25.0),
+            s.MBS_IN_STK_PERIOD_RTN(stk_cd="000660", period="1d", curr="KRW", base_ymd=D2, close_price=200000, change_rate=3.0, trade_value=5e12),
+            s.MBS_IN_STK_PERIOD_RTN(stk_cd="000660", period="1mo", curr="KRW", base_ymd=D2, close_price=200000, change_rate=5.0),
+            s.MBS_IN_STK_PERIOD_RTN(stk_cd="AAPL", period="1d", curr="USD", base_ymd=D2, close_price=110, change_rate=10.0, trade_value=1e13),
+        ])
+        db.commit()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{path}")
+    deps.reset()
+    yield factory
+    deps.reset()
+
+
+@pytest.fixture
+def auth(client, login, data_db):
+    return login()
+
+
+# ── 관심종목 ────────────────────────────────────────────────
+def test_watchlist_quick_add_creates_default_and_quotes(client, auth):
+    r = client.post("/api/watchlist/quick-add", json={"ticker_cd": "005930.ks"}, headers=auth)
+    assert r.status_code == 200 and r.json()["results"][0]["ticker_cd"] == "005930"
+    client.post("/api/watchlist/quick-add", json={"ticker_cd": "aapl"}, headers=auth)
+    client.post("/api/watchlist/quick-add", json={"ticker_cd": "AAPL"}, headers=auth)          # 이미 있음 — 그대로
+    assert client.get("/api/watchlist/my-tickers", headers=auth).json()["results"] == ["005930", "AAPL"]
+    lists = client.get("/api/watchlist", headers=auth).json()["results"]
+    assert [(w["name"], w["count"]) for w in lists] == [("관심종목", 2)]
+    items = client.get(f"/api/watchlist/{lists[0]['watchlist_id']}/items", headers=auth).json()["results"]
+    assert [(i["symbol"], i["name"], i["price"], i["change_pct"]) for i in items] == [
+        ("005930", "삼성전자", 63000.0, -10.0), ("AAPL", "Apple", 110.0, 10.0)]
+    assert client.post("/api/watchlist/quick-add", json={"ticker_cd": "NOPE"}, headers=auth).status_code == 404
+    client.delete("/api/watchlist/quick-remove/AAPL", headers=auth)
+    assert client.get("/api/watchlist/my-tickers", headers=auth).json()["results"] == ["005930"]
+
+
+def test_watchlist_groups_items_reorder_and_isolation(client, auth, login):
+    wid = client.post("/api/watchlist", json={"name": "반도체"}, headers=auth).json()["results"][0]["watchlist_id"]
+    assert client.post("/api/watchlist", json={"name": "반도체"}, headers=auth).status_code == 409
+    for code in ("005930", "000660"):
+        assert client.post(f"/api/watchlist/{wid}/items", json={"ticker_cd": code}, headers=auth).status_code == 200
+    assert client.post(f"/api/watchlist/{wid}/items", json={"ticker_cd": "005930"}, headers=auth).status_code == 409
+    r = client.put(f"/api/watchlist/{wid}/items/reorder", json={"ticker_orders": [
+        {"ticker_cd": "000660", "sort_order": 0}, {"ticker_cd": "005930", "sort_order": 1}]}, headers=auth)
+    assert r.json()["results"] == ["000660", "005930"]
+    other = login("b@example.com")
+    assert client.get(f"/api/watchlist/{wid}/items", headers=other).status_code == 404     # 남의 묶음
+    assert client.delete(f"/api/watchlist/{wid}/items/005930", headers=auth).status_code == 200
+    assert client.delete(f"/api/watchlist/{wid}", headers=auth).status_code == 200
+    assert client.get("/api/watchlist", headers=auth).json()["results"] == []
+
+
+# ── 포트폴리오 ──────────────────────────────────────────────
+def _tx(code, kind, qty, price, day="2026-12-01", **kw):
+    return {"ticker_cd": code, "transaction_type": kind, "quantity": qty, "price": price, "transaction_date": day, **kw}
+
+
+def test_portfolio_holdings_average_cost_realized_and_fx(client, auth):
+    pid = client.post("/api/user-portfolio/portfolios", json={"name": "내 계좌", "currency": "KRW"},
+                      headers=auth).json()["results"][0]["portfolio_id"]
+    base = f"/api/user-portfolio/portfolios/{pid}"
+    for body in (_tx("005930", "BUY", 10, 60000, commission=1000), _tx("005930", "BUY", 10, 70000, "2026-12-02"),
+                 _tx("005930", "SELL", 5, 80000, "2026-12-03"), _tx("AAPL", "buy", 2, 100, "2026-12-04")):
+        assert client.post(f"{base}/transactions", json=body, headers=auth).status_code == 200, body
+    assert client.post(f"{base}/transactions", json=_tx("AAPL", "SELL", 3, 100, "2026-12-05"), headers=auth).json()["detail"]["code"] == "oversell"
+
+    rows = {r["symbol"]: r for r in client.get(f"{base}/holdings", headers=auth).json()["results"]}
+    sam = rows["005930"]
+    avg = (10 * 60000 + 1000 + 10 * 70000) / 20
+    assert sam["quantity"] == 15 and sam["avg_cost"] == pytest.approx(avg)
+    assert sam["realized_pnl"] == pytest.approx((80000 - avg) * 5)
+    assert sam["market_value"] == 15 * 63000 and rows["AAPL"]["market_value"] == 220
+
+    summary = client.get(f"{base}/summary", headers=auth).json()["results"]
+    assert summary["total_value"] == pytest.approx(15 * 63000 + 220 * 1500)                  # 달러는 마지막 환율(1500)로
+    assert summary["total_cost"] == pytest.approx(15 * avg + 200 * 1500)
+    assert summary["realized_pnl"] == pytest.approx((80000 - avg) * 5)
+    assert summary["price_date"] == D2.isoformat() and summary["missing_fx"] == []
+    alloc = client.get(f"{base}/allocation", headers=auth).json()["results"]
+    assert {a["label"] for a in alloc["by_currency"]} == {"KRW", "USD"} and sum(a["weight"] for a in alloc["by_holding"]) == pytest.approx(100)
+
+    txs = client.get(f"{base}/transactions", headers=auth).json()["results"]
+    assert [t["transaction_type"] for t in txs] == ["BUY", "SELL", "BUY", "BUY"] and txs[0]["name"] == "Apple"
+    # 첫 매수를 지우면 나중 매도(5주)는 둘째 매수(10주) 안이라 괜찮다
+    first = txs[-1]["transaction_id"]
+    assert client.delete(f"{base}/transactions/{first}", headers=auth).status_code == 200
+    assert {r["symbol"]: r["quantity"] for r in client.get(f"{base}/holdings", headers=auth).json()["results"]}["005930"] == 5
+
+
+def test_portfolio_performance_and_price_at_date(client, auth):
+    pid = client.post("/api/user-portfolio/portfolios", json={"name": "P", "currency": "USD"}, headers=auth).json()["results"][0]["portfolio_id"]
+    client.post(f"/api/user-portfolio/portfolios/{pid}/transactions", json=_tx("AAPL", "BUY", 1, 90, D1.isoformat()), headers=auth)
+    series = client.get(f"/api/user-portfolio/portfolios/{pid}/performance?period=ALL", headers=auth).json()["results"]
+    assert [(p["date"], p["value"], p["cost"]) for p in series] == [(D1.isoformat(), 100.0, 90.0), (D2.isoformat(), 110.0, 90.0)]
+    r = client.get(f"/api/user-portfolio/price-at-date?ticker=AAPL&date={(D2 + timedelta(days=3)).isoformat()}", headers=auth)
+    assert r.json()["results"] == {"ticker_cd": "AAPL", "date": D2.isoformat(), "price": 110.0}
+
+
+# ── 알림 ────────────────────────────────────────────────────
+def test_alerts_fire_once_and_unread(client, auth):
+    def make(code, cond, v):
+        return client.post("/api/alerts/", json={"ticker_cd": code, "condition_type": cond, "threshold_value": v}, headers=auth).json()["results"][0]
+
+    up = make("AAPL", "price_above", 105)
+    down = make("005930", "change_down", 5)
+    quiet = make("005930", "price_above", 100000)
+    assert up["met_now"] and "105" in up["condition_text"]
+    listed = client.get("/api/alerts", headers=auth).json()
+    assert len(listed["extra"]["fired"]) == 2
+    state = {a["alert_id"]: (a["is_active"], a["trigger_count"]) for a in listed["results"]}
+    assert state[up["alert_id"]] == (False, 1) and state[down["alert_id"]] == (False, 1) and state[quiet["alert_id"]] == (True, 0)
+    assert client.get("/api/alerts", headers=auth).json()["extra"]["fired"] == []           # 꺼져서 다시 울리지 않는다
+    assert client.get("/api/alerts/unread", headers=auth).json()["results"]["unread"] == 2
+    hist = client.get("/api/alerts/history", headers=auth).json()["results"]
+    assert {h["ticker_cd"] for h in hist} == {"AAPL", "005930"} and "삼성전자" in next(h for h in hist if h["ticker_cd"] == "005930")["message"]
+    client.post("/api/alerts/history/read", headers=auth)
+    assert client.get("/api/alerts/unread", headers=auth).json()["results"]["unread"] == 0
+    assert client.post(f"/api/alerts/{up['alert_id']}/toggle", headers=auth).json()["results"][0]["is_active"] is True
+    assert client.post(f"/api/alerts/{quiet['alert_id']}/test", headers=auth).json()["results"]["met"] is False
+    assert client.delete(f"/api/alerts/{up['alert_id']}", headers=auth).status_code == 200
+
+
+# ── 스크리너 ────────────────────────────────────────────────
+def test_screener_filters_sort_presets_and_saved(client, auth):
+    r = client.post("/api/screener/screen", json={"filters": {"market": "domestic", "return_1m_min": 10, "junk": 1}}, headers=auth).json()
+    assert [x["symbol"] for x in r["results"]] == ["005930"] and r["extra"]["filters"] == {"market": "domestic", "return_1m_min": 10.0, "limit": 100}
+    r = client.post("/api/screener/screen", json={"filters": {"market": "domestic", "sort_by": "change_1d"}}, headers=auth).json()
+    assert [x["symbol"] for x in r["results"]] == ["000660", "005930"]
+    r = client.post("/api/screener/screen", json={"filters": {}}, headers=auth).json()            # 기본 = 거래대금 큰 순
+    assert [x["symbol"] for x in r["results"]] == ["AAPL", "005930", "000660"] and r["results"][0]["price"] == 110
+
+    from MarketPulsePlatform.app.db.orm import QuantFactorCatalog
+    with deps.get_app_sessions()() as db:
+        db.add(QuantFactorCatalog(key="kr_momentum", name="KR momentum", name_ko="국내 모멘텀", category="screen",
+                                  params='{"market": "domestic", "return_1m_min": 10}', sort_order=1))
+        db.commit()
+    assert client.get("/api/screener/presets", headers=auth).json()["results"][0]["name"] == "국내 모멘텀"
+    assert [x["symbol"] for x in client.post("/api/screener/presets/kr_momentum/run", headers=auth).json()["results"]] == ["005930"]
+
+    sid = client.post("/api/screener/save", json={"name": "급등", "filters": {"change_1d_min": 5}}, headers=auth).json()["results"][0]["screener_id"]
+    assert client.post("/api/screener/save", json={"name": "급등", "filters": {}}, headers=auth).status_code == 409
+    assert [x["symbol"] for x in client.post(f"/api/screener/saved/{sid}/run", headers=auth).json()["results"]] == ["AAPL"]
+    assert client.get("/api/screener/sectors", headers=auth).json()["results"] == ["Technology"]
+    assert client.delete(f"/api/screener/saved/{sid}", headers=auth).status_code == 200

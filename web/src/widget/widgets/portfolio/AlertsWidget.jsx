@@ -1,0 +1,168 @@
+/**
+ * AlertsWidget — 가격 알림 (/api/alerts). 서버가 15분마다(그리고 이 목록을 열 때) 일별 시세로 조건을 본다.
+ *   만들기  종목 · 조건(가격 이상 · 이하 · 등락률 +% 이상 · -% 이하) · 기준값 · 메모
+ *   목록    지금 값 · 켜고 끄기 · 지우기 — 한 번 울리면 꺼진다 (다시 켜면 또 본다)
+ *   기록    울린 알림 — 안 읽은 것은 굵게, '모두 읽음'. 머리줄 종의 숫자와 같다 (mp:user-data)
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { BellRing, CheckCheck, Plus, X } from 'lucide-react';
+import { alertAPI, notify } from '../../../common';
+import WidgetCard from '../../../common/widget/WidgetCard';
+import { MpGrid } from '../../engine';
+import {
+  BTN_GHOST, BTN_PRIMARY, Empty, FIELD, IconBtn, Labeled, PANEL, Seg, emitUserData, localTime, rowsOf,
+} from './userShared';
+
+const CONDITIONS = [
+  { id: 'price_above', label: '가격 이상' },
+  { id: 'price_below', label: '가격 이하' },
+  { id: 'change_up', label: '상승률 ≥' },
+  { id: 'change_down', label: '하락률 ≥' },
+];
+const IS_PCT = (c) => c === 'change_up' || c === 'change_down';
+const EMPTY = { ticker_cd: '', condition_type: 'price_above', threshold_value: '', message: '' };
+
+export default function AlertsWidget({ onRemove }) {
+  const [alerts, setAlerts] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const a = await alertAPI.getAll();             // 목록을 열 때 서버가 조건을 본다 — 기록은 그 다음에 읽는다
+      const h = await alertAPI.getHistory(null, 100);
+      setAlerts(rowsOf(a));
+      setHistory(rowsOf(h));
+      if (a?.extra?.fired?.length) emitUserData('alerts');
+    } catch (e) {
+      notify.fail(e, '알림을 불러오지 못했어요');
+      setAlerts([]);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const create = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await alertAPI.create({
+        ticker_cd: form.ticker_cd.trim(), condition_type: form.condition_type,
+        threshold_value: Number(form.threshold_value), message: form.message.trim() || undefined,
+      });
+      setForm({ ...EMPTY, condition_type: form.condition_type });
+      await load();
+    } catch (err) {
+      notify.fail(err, '알림을 만들지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggle = async (a) => {
+    try {
+      await alertAPI.toggle(a.alert_id);
+      load();
+    } catch (e) {
+      notify.fail(e, '바꾸지 못했어요');
+    }
+  };
+
+  const remove = async (a) => {
+    try {
+      await alertAPI.delete(a.alert_id);
+      setAlerts((xs) => xs.filter((x) => x.alert_id !== a.alert_id));
+      setHistory((xs) => xs.filter((x) => x.alert_id !== a.alert_id));
+      emitUserData('alerts');
+    } catch (e) {
+      notify.fail(e, '지우지 못했어요');
+    }
+  };
+
+  const readAll = async () => {
+    try {
+      await alertAPI.markRead();
+      setHistory((xs) => xs.map((x) => ({ ...x, is_sent: true })));
+      emitUserData('alerts');
+    } catch (e) {
+      notify.fail(e, '처리하지 못했어요');
+    }
+  };
+
+  const alertCols = [
+    { type: 'stock', header: '종목', symbol: 'ticker_cd', name: 'name', width: 160 },
+    { header: '조건', field: 'condition_text', wrap: true },
+    { type: 'price', header: '종가', field: 'price', currency: 'currency', align: 'right' },
+    { type: 'change', header: '등락률', field: 'change_pct', align: 'right' },
+    { type: 'muted', header: '기준일', field: 'price_date', width: 96 },
+    {
+      id: 'active', header: '상태', width: 72, sortable: false,
+      render: (r) => (
+        <button type="button" onClick={() => toggle(r)} aria-pressed={!!r.is_active}
+          className={`px-2 h-6 rounded text-[11px] font-semibold ${r.is_active ? 'bg-[#14201A] text-[#3FC27A]' : 'bg-[var(--mp-raised)] text-[var(--mp-muted)]'}`}>
+          {r.is_active ? '켜짐' : '꺼짐'}
+        </button>
+      ),
+    },
+    { id: 'del', header: '', width: 40, sortable: false,
+      render: (r) => <IconBtn label="알림 지우기" onClick={() => remove(r)} danger><X size={12} /></IconBtn> },
+  ];
+
+  const unread = history.filter((h) => !h.is_sent).length;
+  const pct = IS_PCT(form.condition_type);
+
+  return (
+    <WidgetCard title="알림" source="db" sourceNote="일별 시세로 15분마다 확인 · 한 번 울리면 꺼져요" onRemove={onRemove}>
+      <div className="flex flex-col h-full min-h-0 gap-3 p-3 overflow-y-auto">
+        <form onSubmit={create} className={`${PANEL} !flex-row flex-wrap items-end gap-2 px-3 py-2.5`}>
+          <Labeled label="종목"><input className={`${FIELD} !h-8 w-28`} placeholder="005930" maxLength={20} value={form.ticker_cd}
+            onChange={(e) => setForm({ ...form, ticker_cd: e.target.value })} /></Labeled>
+          <Labeled label="조건" group>
+            <Seg label="조건" size="sm" value={form.condition_type} onChange={(c) => setForm({ ...form, condition_type: c })} items={CONDITIONS} />
+          </Labeled>
+          <Labeled label={pct ? '기준 (%)' : '기준 가격'}>
+            <input className={`${FIELD} !h-8 w-28 text-right`} type="number" min="0" step="any" value={form.threshold_value}
+              onChange={(e) => setForm({ ...form, threshold_value: e.target.value })} />
+          </Labeled>
+          <Labeled label="메모" className="flex-1 min-w-[140px]">
+            <input className={`${FIELD} !h-8`} maxLength={300} value={form.message} placeholder="선택"
+              onChange={(e) => setForm({ ...form, message: e.target.value })} />
+          </Labeled>
+          <button type="submit" className={`${BTN_PRIMARY} !h-8`}
+            disabled={busy || !form.ticker_cd.trim() || !(Number(form.threshold_value) > 0)}>
+            <Plus size={13} />만들기
+          </button>
+        </form>
+
+        <section className={PANEL}>
+          <div className="px-3 py-2 text-[13px] font-bold border-b border-[var(--mp-tag)]">내 알림 {alerts?.length ?? ''}</div>
+          {alerts?.length
+            ? <MpGrid rows={alerts} options={{ columns: alertCols, sortable: true, minWidth: 620, rowKey: 'alert_id', rowClassName: (r) => (r.is_active ? '' : 'opacity-60') }} />
+            : <Empty>{alerts ? '종목과 조건을 넣어 알림을 만들어 보세요' : '불러오는 중…'}</Empty>}
+        </section>
+
+        <section className={PANEL}>
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--mp-tag)]">
+            <BellRing size={13} className="text-[var(--mp-muted)]" aria-hidden="true" />
+            <span className="text-[13px] font-bold flex-1">울린 기록 {unread > 0 && <span className="ml-1 text-[var(--mp-accent)]">새 {unread}</span>}</span>
+            {unread > 0 && (
+              <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} onClick={readAll}><CheckCheck size={12} />모두 읽음</button>
+            )}
+          </div>
+          {history.length ? (
+            <ul className="flex flex-col">
+              {history.map((h) => (
+                <li key={h.history_id} className={`flex items-baseline gap-3 px-3 py-2 border-t border-[var(--mpc-grid)] text-xs ${h.is_sent ? 'text-[var(--mp-muted)]' : 'font-semibold'}`}>
+                  <span className="w-[120px] flex-shrink-0 tabular-nums">{localTime(h.triggered_at)}</span>
+                  <span className="w-[64px] flex-shrink-0">{h.ticker_cd}</span>
+                  <span className="flex-1 min-w-0">{h.message}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty>아직 울린 알림이 없어요</Empty>}
+        </section>
+      </div>
+    </WidgetCard>
+  );
+}

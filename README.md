@@ -40,6 +40,12 @@
 
 [![기간 전환](docs/assets/timeframe.gif)](docs/assets/timeframe.gif)
 
+### 내 종목 · 내 포트폴리오 · AI Copilot
+
+- **Screener** — 수익률 · 거래대금 · 섹터 조건 검색, 프리셋 · 조건 저장
+- **Portfolio** — 거래 기록으로 계산하는 보유 · 손익 · 섹터 비중 · 성과, 관심종목(머리줄 ☆), 가격 알림(머리줄 종 배지)
+- **AI Copilot (MCP)** — 내 Claude(Claude Code · Desktop)에 MarketPulse 를 MCP 서버로 연결하면, Claude 가 등록된 데이터 모델과 내 포트폴리오를 직접 조회해 답합니다. 서버에는 AI 키가 없습니다
+
 ---
 
 ## 화면

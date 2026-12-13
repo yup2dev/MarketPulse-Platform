@@ -48,6 +48,10 @@
 import ChartStudioWidget from '../widgets/chartstudio/ChartStudioWidget';
 import StrategySettings from '../widgets/quant/StrategySettings';
 import PortfolioSettings from '../widgets/quant/PortfolioSettings';
+import HoldingsWidget from '../widgets/portfolio/HoldingsWidget';
+import WatchlistWidget from '../widgets/portfolio/WatchlistWidget';
+import AlertsWidget from '../widgets/portfolio/AlertsWidget';
+import ScreenerWidget from '../widgets/portfolio/ScreenerWidget';
 
 export const WIDGET_ENDPOINTS = {
   // 리디자인 차트 — 비교 · 지표 · 매크로 겹침 · 이벤트 · 분할 · 그리기 (Chart.dc.html)
@@ -65,5 +69,25 @@ export const WIDGET_ENDPOINTS = {
   'quant-portfolio-settings': {
     title:     'Portfolio Settings',
     component: PortfolioSettings,
+  },
+  // 내 자산 — 거래 기록으로 계산하는 보유 · 손익 · 성과 (/api/user-portfolio)
+  'my-portfolio': {
+    title:     'Portfolio',
+    component: HoldingsWidget,
+  },
+  // 관심종목 묶음 (/api/watchlist)
+  'my-watchlist': {
+    title:     'Watchlist',
+    component: WatchlistWidget,
+  },
+  // 가격 알림 (/api/alerts)
+  'my-alerts': {
+    title:     'Alerts',
+    component: AlertsWidget,
+  },
+  // 종목 스크리너 — 프리셋 · 조건 · 저장 (/api/screener)
+  'stock-screener': {
+    title:     'Screener',
+    component: ScreenerWidget,
   },
 };

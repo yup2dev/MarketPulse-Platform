@@ -16,12 +16,20 @@
     CORS_ORIGINS                 프론트 주소, 쉼표로. 비우면 CORS 를 켜지 않는다
     WIDGET_GATE                  위젯에 없는 데이터 호출 — off · log(기본, 기록만) · enforce(404 api_not_registered)
     WIDGET_GATE_LOCAL            target=local(사용자 PC exe) 호출의 게이트 — 기본 enforce
+    ANTHROPIC_BASE_URL           화면 Copilot 패널이 부를 Claude 게이트웨이(프록시) 주소. 있으면 키 없이 켠다
+    ANTHROPIC_AUTH_TOKEN         그 게이트웨이가 요구하는 토큰 (선택, Authorization: Bearer)
+    ANTHROPIC_API_KEY            화면 Copilot 패널의 운영자 키 (선택). BASE_URL · KEY 둘 다 없으면 패널은 MCP 연결 안내를 보인다
+    COPILOT_MODEL                Copilot 모델 (기본 claude-opus-5-5)
+    COPILOT_HOURLY_LIMIT         사용자 한 명이 한 시간에 보낼 수 있는 Copilot 질문 수 (기본 30, 0 = 제한 없음)
+    MCP_TOKEN_EXPIRE_DAYS        MCP(/api/mcp) 연결 토큰 수명 (기본 30)
+    MCP_HOURLY_LIMIT             사용자 한 명이 한 시간에 부를 수 있는 MCP 도구 수 (기본 300, 0 = 제한 없음)
+    ALERT_CHECK_MINUTES          가격 알림 전체 검사 주기(분, 기본 15, 0 = 끔 — 알림 목록을 열 때는 그 사용자 것을 본다)
 
 관리자는 DB 의 users.role = 'admin' 이다 (환경 변수로 정하지 않는다).
 provider 키(FRED_API_KEY 등)는 여기서 읽지 않는다 — core.common.credentials.EnvCredentialStore 가 요청마다 읽는다.
 """
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Mapping, Optional
@@ -50,6 +58,14 @@ class Settings:
     cors_origins: tuple[str, ...] = ()
     widget_gate: str = "log"
     widget_gate_local: str = "enforce"
+    anthropic_api_key: Optional[str] = field(default=None, repr=False)
+    anthropic_base_url: Optional[str] = None
+    anthropic_auth_token: Optional[str] = field(default=None, repr=False)
+    copilot_model: str = "claude-opus-5-5"
+    copilot_hourly_limit: int = 30
+    alert_check_minutes: int = 15
+    mcp_token_days: int = 30
+    mcp_hourly_limit: int = 300
 
     def __post_init__(self) -> None:
         for name in ("widget_gate", "widget_gate_local"):
@@ -59,6 +75,13 @@ class Settings:
             raise ValueError(f"AUTH_COOKIE_SAMESITE={self.cookie_samesite!r} — lax · strict · none 중 하나")
         if self.cookie_samesite == "none" and not self.cookie_secure:
             raise ValueError("AUTH_COOKIE_SAMESITE=none 은 AUTH_COOKIE_SECURE=true 와 같이 써야 합니다 (브라우저가 쿠키를 버린다)")
+
+    @property
+    def copilot_mode(self) -> Optional[str]:
+        """화면 Copilot 패널이 Claude 를 부르는 길 — proxy(게이트웨이) · api(운영자 키) · None(꺼짐, MCP 만)."""
+        if self.anthropic_base_url:
+            return "proxy"
+        return "api" if self.anthropic_api_key else None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> "Settings":
@@ -80,6 +103,14 @@ class Settings:
             cors_origins=tuple(o.strip().rstrip("/") for o in env.get("CORS_ORIGINS", "").split(",") if o.strip()),
             widget_gate=(env.get("WIDGET_GATE") or "log").lower(),
             widget_gate_local=(env.get("WIDGET_GATE_LOCAL") or "enforce").lower(),
+            anthropic_api_key=env.get("ANTHROPIC_API_KEY") or None,
+            anthropic_base_url=(env.get("ANTHROPIC_BASE_URL") or "").rstrip("/") or None,
+            anthropic_auth_token=env.get("ANTHROPIC_AUTH_TOKEN") or None,
+            copilot_model=env.get("COPILOT_MODEL") or "claude-opus-5-5",
+            copilot_hourly_limit=int(env.get("COPILOT_HOURLY_LIMIT") or 30),
+            alert_check_minutes=max(0, int(env.get("ALERT_CHECK_MINUTES") or 15)),
+            mcp_token_days=int(env.get("MCP_TOKEN_EXPIRE_DAYS") or 30),
+            mcp_hourly_limit=int(env.get("MCP_HOURLY_LIMIT") or 300),
         )
 
 

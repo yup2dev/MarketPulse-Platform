@@ -7,14 +7,15 @@
  * DashboardPage에 위젯 추가를 위임한다.
  */
 import { useState, useRef, useEffect, useCallback, Fragment } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import {
   Sparkles, SendHorizonal, X, Square, Trash2,
-  Database, LayoutGrid, Loader2, CheckCircle2, AlertCircle, KeyRound,
+  Database, LayoutGrid, Loader2, CheckCircle2, AlertCircle, Plug,
 } from 'lucide-react';
 import { API_BASE, apiClient } from '../common';
 import useNavigationStore from '../store/navigationStore';
 import { MpGrid } from '../widget/engine';
+import McpConnect from './McpConnect';
 
 // ── 경량 마크다운 렌더러 (외부 의존성 없음: 테이블/코드/볼드/리스트) ─────────
 function renderInline(text, keyBase) {
@@ -180,29 +181,26 @@ function ToolChip({ block }) {
 }
 
 const SUGGESTIONS = [
-  'AAPL 최근 실적과 애널리스트 추정치를 요약해줘',
-  '미국 인플레이션 추세를 분석하고 관련 위젯을 추가해줘',
-  '오늘 상승률 상위 종목을 보여줘',
-  '버크셔 해서웨이 13F 포트폴리오 상위 보유 종목은?',
+  '삼성전자(005930) 최근 재무비율과 주요 공시를 요약해줘',
+  'AAPL 최근 몇 년 매출과 영업이익률 추이를 차트 위젯으로 만들어줘',
+  '1개월 수익률 상위 KOSPI 종목 10개를 보여줘',
+  '내 포트폴리오의 섹터 비중과 손익을 분석해줘',
 ];
-
-const PROVIDER_LABELS = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 
 export default function CopilotPanel({ open, onClose }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const [messages, setMessages] = useState([]);   // {role:'user',text} | {role:'assistant',blocks:[...]}
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
-  const [status, setStatus] = useState(null);     // {enabled, provider, providers, model} | null=미확인
-  const [provider, setProvider] = useState(null); // null = 서버 자동 선택
+  const [status, setStatus] = useState(null);     // {enabled, provider, model} | null=미확인
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
 
   const enabled = status ? !!status.enabled : null;
+  const [showMcp, setShowMcp] = useState(false);
 
-  // Copilot 활성 여부 — 열 때마다 재확인 (API 키 관리에서 등록 직후 반영되도록)
+  // Copilot 활성 여부 — 열 때마다 재확인 (운영자 키가 서버에 있어야 켜진다)
   useEffect(() => {
     if (!open) return;
     apiClient.get(`${API_BASE}/copilot/status`)
@@ -275,7 +273,6 @@ export default function CopilotPanel({ open, onClose }) {
             path: location.pathname,
             symbol: useNavigationStore.getState().lastSymbol || null,
           },
-          provider: provider || undefined,
         }),
       });
 
@@ -325,7 +322,7 @@ export default function CopilotPanel({ open, onClose }) {
       abortRef.current = null;
       setStreaming(false);
     }
-  }, [input, messages, streaming, location.pathname, provider]);
+  }, [input, messages, streaming, location.pathname]);
 
   if (!open) return null;
 
@@ -340,26 +337,23 @@ export default function CopilotPanel({ open, onClose }) {
         <div className="flex items-center gap-2">
           <Sparkles size={14} className="text-cyan-400" />
           <span className="text-sm font-semibold text-gray-200">Copilot</span>
-          {status?.providers?.length > 1 ? (
-            <select
-              value={provider || status.provider || ''}
-              onChange={(e) => setProvider(e.target.value)}
-              className="px-1 py-0.5 text-[10px] text-cyan-300 bg-cyan-900/30 border border-cyan-800/40 rounded outline-none cursor-pointer"
-              title="LLM 프로바이더 선택"
-            >
-              {status.providers.map((p) => (
-                <option key={p} value={p} className="bg-[#0d0d12] text-gray-200">
-                  {PROVIDER_LABELS[p] || p}
-                </option>
-              ))}
-            </select>
-          ) : status?.provider && (
+          {status?.model && (
             <span className="px-1.5 py-0.5 text-[10px] text-cyan-300 bg-cyan-900/30 border border-cyan-800/40 rounded">
-              {PROVIDER_LABELS[status.provider] || status.provider}
+              Claude
             </span>
           )}
         </div>
         <div className="flex items-center gap-1">
+          {enabled && (
+            <button
+              onClick={() => setShowMcp((v) => !v)}
+              className={`p-1.5 rounded transition-colors ${showMcp ? 'text-cyan-300 bg-gray-800' : 'text-gray-600 hover:text-gray-300 hover:bg-gray-800'}`}
+              title="내 Claude 에 연결 (MCP)"
+              aria-pressed={showMcp}
+            >
+              <Plug size={13} />
+            </button>
+          )}
           {messages.length > 0 && (
             <button
               onClick={() => { stop(); setMessages([]); }}
@@ -381,21 +375,7 @@ export default function CopilotPanel({ open, onClose }) {
 
       {/* ── 메시지 목록 ───────────────────────────────────────────────── */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
-        {enabled === false && (
-          <div className="p-3 bg-amber-900/20 border border-amber-800/40 rounded text-[12px] text-amber-300 leading-relaxed">
-            <p className="mb-2">
-              Copilot을 사용하려면 LLM API 키가 필요합니다.{' '}
-              <strong className="text-amber-200">Google Gemini</strong>는 무료 티어로 사용할 수 있습니다.
-            </p>
-            <button
-              onClick={() => navigate('/settings')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-800/40 hover:bg-amber-800/60 border border-amber-700/50 rounded text-[11px] text-amber-100 transition-colors"
-            >
-              <KeyRound size={12} />
-              API 키 관리에서 등록하기
-            </button>
-          </div>
-        )}
+        {(enabled === false || showMcp) && <McpConnect panelOff={enabled === false} />}
 
         {messages.length === 0 && enabled !== false && (
           <div className="pt-6">
@@ -454,8 +434,8 @@ export default function CopilotPanel({ open, onClose }) {
         ))}
       </div>
 
-      {/* ── 입력 ─────────────────────────────────────────────────────── */}
-      <div className="p-3 border-t border-gray-800 flex-shrink-0">
+      {/* ── 입력 (패널이 꺼져 있으면 MCP 안내만) ─────────────────────────── */}
+      {enabled !== false && <div className="p-3 border-t border-gray-800 flex-shrink-0">
         <div className="flex items-end gap-2 bg-gray-800/50 border border-gray-700 rounded-lg px-2.5 py-2 focus-within:border-cyan-700 transition-colors">
           <textarea
             ref={inputRef}
@@ -494,7 +474,7 @@ export default function CopilotPanel({ open, onClose }) {
         <p className="mt-1.5 text-[10px] text-gray-700 text-center">
           Copilot은 실수할 수 있습니다. 중요한 수치는 원본 데이터로 확인하세요.
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

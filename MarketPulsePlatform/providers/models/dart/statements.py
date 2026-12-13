@@ -5,7 +5,7 @@
   요청: GET /api/fnlttSinglAcntAll.json (crtfc_key · corp_code · bsns_year · reprt_code · fs_div) — 종목 코드 → corp_code 는 corpCode.xml
   응답: {status, message, list: [{sj_div, account_id, account_nm, thstrm_amount, thstrm_add_amount, frmtrm_amount, …}]}, 오류는 status 코드
 받아 오기: 보고서(연간 = 사업보고서, 분기 = 분 · 반기 · 3분기 · 사업보고서)를 모아 계정 찾기 · 분기 값 만들기 ·
-          잉여현금흐름 계산 · 연결이 없으면 별도 (utils/helpers.statement_rows)
+          잉여현금흐름 계산 · 연결이 없으면 별도 (utils/helpers.statement_rows) · Financials 는 재무비율까지 (core/common/ratios)
 """
 from typing import Any, Literal, Optional
 
@@ -13,6 +13,7 @@ from pydantic import Field
 
 from MarketPulsePlatform.core.abstract import ApiFetcher
 from MarketPulsePlatform.core.common import require_key
+from MarketPulsePlatform.core.common.ratios import ratio_rows
 from MarketPulsePlatform.core.standard_models.balance_sheet import BalanceSheetData, BalanceSheetQueryParams
 from MarketPulsePlatform.core.standard_models.cash_flow import CashFlowData, CashFlowQueryParams
 from MarketPulsePlatform.core.standard_models.financials import FinancialsData, FinancialsQueryParams
@@ -181,7 +182,7 @@ class DartFinancialsFetcher(ApiFetcher[DartFinancialsQueryParams, list[DartFinan
         reports, fy_month, fs_div = await load_reports(symbol, api_key, query.period, query.limit, query.fs_div)
         rows = [r for s in STATEMENT_CHOICES
                 for r in statement_rows(reports, symbol, s, query.period, query.limit, fy_month, fs_div, with_statement=True)]
-        return require_rows(rows, symbol, "재무제표")
+        return require_rows(rows + ratio_rows(rows, query.period, {"fs_div": fs_div}), symbol, "재무제표")
 
     @staticmethod
     def transform_data(query: DartFinancialsQueryParams, data: list[dict[str, Any]], **kwargs: Any) -> list[DartFinancialsData]:

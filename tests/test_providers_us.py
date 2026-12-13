@@ -668,8 +668,9 @@ def test_sec_balance_annual_and_financials(sec_http):
     rows = execute(sec_provider, "BalanceSheet", {"symbol": "AAPL"}).to_records()
     assert [(str(r["period_ending"]), r["value"]) for r in rows] == [("2025-09-27", 360.0), ("2024-09-28", 365.0)]   # 10-Q 분기 말은 빠진다
     rows = execute(sec_provider, "Financials", {"symbol": "AAPL", "limit": 1}).to_records()
-    assert {r["statement"] for r in rows} == {"income", "balance", "cash_flow"}
+    assert {r["statement"] for r in rows} == {"income", "balance", "cash_flow", "ratios"}
     assert {str(r["period_ending"]) for r in rows} == {"2025-09-27"}
+    assert all(r["unit"] == "%" for r in rows if r["statement"] == "ratios")
 
 
 def test_sec_errors(sec_http, monkeypatch):

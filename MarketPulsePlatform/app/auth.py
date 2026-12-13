@@ -24,7 +24,7 @@ from MarketPulsePlatform.core.common import MpError
 log = logging.getLogger(__name__)
 
 ALGORITHM = "HS256"
-ACCESS, REFRESH, FETCHER = "access", "refresh", "fetcher"
+ACCESS, REFRESH, FETCHER, MCP = "access", "refresh", "fetcher", "mcp"
 COOKIE_PATH = "/api/auth"
 PASSWORD_MIN = 8          # 새 비밀번호 — 로그인은 길이를 보지 않는다
 PASSWORD_MAX = 128
@@ -122,6 +122,11 @@ def issue(user_id: str, settings: Settings) -> dict[str, Any]:
         "fetcher_token": _token(user_id, FETCHER, timedelta(days=settings.fetcher_days), settings),
         "token_type": "bearer",
     }
+
+
+def issue_mcp(user_id: str, settings: Settings) -> str:
+    """MCP 연결 토큰 — 사용자의 Claude(Claude Code · Desktop)가 /api/mcp 에 붙일 Bearer. 읽기 도구만 연다."""
+    return _token(user_id, MCP, timedelta(days=settings.mcp_token_days), settings)
 
 
 def read_token(token: str, settings: Settings, kind: str = ACCESS) -> dict[str, Any]:

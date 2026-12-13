@@ -211,6 +211,7 @@ export const screenerAPI = {
   getPresets:   ()                     => apiClient.get(`${SC}/presets`),
   runPreset:    (id, limit = 100)      => apiClient.post(`${SC}/presets/${id}/run?limit=${limit}`),
   getSectors:   ()                     => apiClient.get(`${SC}/sectors`),
+  getFields:    ()                     => apiClient.get(`${SC}/fields`),
   save:         (data)                 => apiClient.post(`${SC}/save`, data),
   update:       (id, data)             => apiClient.put(`${SC}/saved/${id}`, data),
   getSaved:     ()                     => apiClient.get(`${SC}/saved`),
@@ -228,6 +229,8 @@ export const alertAPI = {
   delete:       (id)           => apiClient.del(`${AL}/${id}`),
   getHistory:   (alertId, limit = 50) => apiClient.get(`${AL}/history${alertId ? `?alert_id=${alertId}&` : '?'}limit=${limit}`),
   test:         (id)           => apiClient.post(`${AL}/${id}/test`),
+  getUnread:    ()             => apiClient.get(`${AL}/unread`),
+  markRead:     ()             => apiClient.post(`${AL}/history/read`),
 };
 
 // ─── Notes API ──────────────────────────────────────────────────────────────

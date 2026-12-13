@@ -16,6 +16,7 @@ dependencies = [
     "sqlalchemy>=2",                       # 앱 DB — 사용자 · 위젯 (APP_DATABASE_URL)
     "pyjwt>=2.8",                          # 로그인 토큰 (HS256)
     "bcrypt>=4",                           # 비밀번호 해시
+    "anthropic>=2.20",                     # Copilot (/api/copilot) — 운영자 키 ANTHROPIC_API_KEY 가 있을 때만 부른다
     "opentelemetry-api<1.46",              # fastapi 0.165 의 텔레메트리가 1.46 의 _logs.get_logger 와 맞지 않는다 (TypeError)
 ]
 

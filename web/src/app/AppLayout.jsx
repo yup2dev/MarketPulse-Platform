@@ -5,7 +5,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   LayoutDashboard, BarChart3, Briefcase,
-  Globe, LogOut, Settings, ChevronDown,
+  Globe, LogOut, Settings, ChevronDown, Sparkles,
 } from 'lucide-react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { notify, providersAPI } from '../common';
@@ -15,6 +15,8 @@ import ThemeToggle from '../common/components/ThemeToggle';
 import { GlobalWidgetContext } from '../contexts/GlobalWidgetContext';
 import { WidgetSyncProvider } from '../contexts/WidgetSyncContext';
 import FetcherStatus from './FetcherStatus';
+import CopilotPanel from './CopilotPanel';
+import AlertBell from './AlertBell';
 import { splitMenuPath } from '../widget/registry/urlWidgetMap';
 import BrandLogo from '../common/brand/BrandLogo';
 
@@ -31,6 +33,7 @@ const AppLayout = () => {
     [rawMenus],
   );
   const [hoveredMenu, setHoveredMenu] = useState(null);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const registerWidgets = useCallback(() => {}, []);
   const unregisterWidgets = useCallback(() => {}, []);
 
@@ -126,7 +129,15 @@ const AppLayout = () => {
 
             {/* Right Section */}
             <div className="flex items-center gap-1">
-              {/* AI Copilot 은 뺐다 — 플랫폼에 /api/copilot 이 아직 없다 */}
+              <button
+                onClick={() => setCopilotOpen((v) => !v)}
+                title="AI Copilot"
+                className={`p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800/50 transition-colors ${copilotOpen ? 'text-cyan-400' : ''}`}
+                style={copilotOpen ? {} : { color: 'var(--color-text-secondary)' }}
+              >
+                <Sparkles size={16} />
+              </button>
+              <AlertBell />
               <FetcherStatus />
               <ThemeToggle />
               <button
@@ -170,6 +181,7 @@ const AppLayout = () => {
           <Outlet />
         </WidgetSyncProvider>
       </main>
+      <CopilotPanel open={copilotOpen} onClose={() => setCopilotOpen(false)} />
 
       {/* Footer */}
       <footer className="border-t dark:border-gray-800 border-gray-200" style={{ backgroundColor: 'var(--color-header-bg)' }}>

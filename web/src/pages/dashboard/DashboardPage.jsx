@@ -29,6 +29,7 @@ import DashboardPane from './DashboardPane';
 import WidgetMenu from '../../widget/render/WidgetMenu';
 
 import SymbolPicker from '../../common/components/SymbolPicker';
+import WatchStar from '../../common/components/WatchStar';
 import StrategyPicker from '../../widget/widgets/backtest/StrategyPicker';
 import QuantWorkflow from '../../widget/widgets/quant/QuantWorkflow';
 
@@ -387,6 +388,7 @@ function DashboardScreen({ pathname, config, menus }) {
                   }}
                 />
               )}
+              {config.needsSymbol && !isDashboard && <WatchStar symbol={symbol} />}
 
               {canEditWidgets && <button
                 onClick={() => openWidgetMenu(firstPaneId)}

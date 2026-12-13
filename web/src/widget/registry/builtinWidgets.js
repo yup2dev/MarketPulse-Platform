@@ -563,7 +563,8 @@ const filing = (f) => ({ ...f, report_type: f.report_type ?? f.form_type, report
 /** Mp YieldCurve(rate · maturity_years) → value · years */
 const yieldPoint = (r) => ({ ...r, value: r.value ?? r.rate, years: r.years ?? r.maturity_years });
 
-const isPeriodic = (f) => ['10-K', '10-Q'].includes(String(f.report_type || '').replace('/A', ''));
+// 정기 보고서 — provider 가 periodic 을 주면 그것 (DART 사업 · 반기 · 분기보고서), 아니면 SEC 서식으로
+const isPeriodic = (f) => f.periodic ?? ['10-K', '10-Q'].includes(String(f.report_type || '').replace('/A', ''));
 
 /** 13F 보유 종목 한 줄 + 매매 구분(_move · _tone) — 상태 값이 없으면 주식 수 변화의 부호로 */
 function holdingMove(s) {
@@ -714,9 +715,10 @@ function statementGrid(rows, o = {}, ctx = {}) {
   }
   const ends = [...periods.keys()].sort().reverse();
   const digits = o.digits ?? 2;
+  const type = ctx.tab?.id === 'ratios' ? 'pct' : 'compact';   // 재무비율(statement=ratios)은 % 로
   const columns = [
     { type: 'text', field: 'line_item', header: o.lineHeader || 'Item' },
-    ...ends.map((end) => ({ type: 'compact', field: end, header: periods.get(end), digits, align: 'right' })),
+    ...ends.map((end) => ({ type, field: end, header: periods.get(end), digits, align: 'right' })),
   ];
   return { rows: order.map((k) => lines.get(k)), meta: { columns } };
 }
@@ -739,6 +741,7 @@ export const TAB_FILTERS = {
   stmt_income: (rows) => rows.filter((r) => !r._statement || r._statement === 'income'),
   stmt_balance: (rows) => rows.filter((r) => !r._statement || r._statement === 'balance'),
   stmt_cash_flow: (rows) => rows.filter((r) => !r._statement || r._statement === 'cash_flow'),
+  stmt_ratios: (rows) => rows.filter((r) => r._statement === 'ratios'),
 };
 
 // ── 정의 → 스펙 ────────────────────────────────────────────────────────────────
