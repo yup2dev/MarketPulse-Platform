@@ -287,6 +287,39 @@ def dart_http(monkeypatch, reports=None, fs_divs=("CFS",), company=None, corps=D
 DART_KEY = {"dart_api_key": "K"}
 
 
+def test_dart_corp_codes_parse_listed_only_with_real_layout():
+    """실제 corpCode.xml 꼴(들여쓰기 · 영문명 · 수정일 · &amp;) — 상장사만, 이름의 엔티티는 푼다."""
+    from MarketPulsePlatform.providers.models.dart.utils.helpers import parse_corp_codes
+
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<result>',
+             '    <list>', '        <corp_code>00434003</corp_code>', '        <corp_name>다코</corp_name>',
+             '        <corp_eng_name>Daco corporation</corp_eng_name>', '        <stock_code> </stock_code>',
+             '        <modify_date>20170630</modify_date>', '    </list>',
+             '    <list>', '        <corp_code>00126380</corp_code>', '        <corp_name>삼성전자</corp_name>',
+             '        <corp_eng_name>SAMSUNG ELECTRONICS CO,.LTD</corp_eng_name>', '        <stock_code>005930</stock_code>',
+             '        <modify_date>20250401</modify_date>', '    </list>',
+             '    <list>', '        <corp_code>01234567</corp_code>', '        <corp_name>에이&amp;비</corp_name>',
+             '        <corp_eng_name>A&amp;B</corp_eng_name>', '        <stock_code>0088M0</stock_code>',
+             '        <modify_date>20250401</modify_date>', '    </list>', '</result>']
+    xml = '\n'.join(lines)
+    assert parse_corp_codes(_dart_zip(xml)) == {"005930": ("00126380", "삼성전자"), "0088M0": ("01234567", "에이&비")}
+
+
+def test_dart_corp_codes_loaded_once_for_concurrent_requests(monkeypatch):
+    """서버가 막 떴을 때 여러 요청이 함께 와도 목록은 한 번만 받는다."""
+    import asyncio
+
+    from MarketPulsePlatform.providers.models.dart.utils import helpers
+
+    calls = dart_http(monkeypatch)
+
+    async def many():
+        return await asyncio.gather(*(helpers.corp_for("005930", "K") for _ in range(5)))
+
+    assert asyncio.run(many()) == [("00126380", "삼성전자")] * 5
+    assert len([c for c in calls if c[0] == helpers.CORP_CODE_URL]) == 1
+
+
 def test_dart_income_annual_latest_report_wins(monkeypatch):
     from MarketPulsePlatform.providers.models.dart import dart_provider
 

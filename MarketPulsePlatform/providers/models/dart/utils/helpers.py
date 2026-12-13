@@ -24,13 +24,13 @@
 """
 import asyncio
 import calendar
+import html
 import io
 import re
 import time
 import zipfile
 from datetime import date
 from typing import Any, Optional
-from xml.etree import ElementTree
 
 import MarketPulsePlatform.core.common.http as http
 from MarketPulsePlatform.core.common import EmptyDataError, NotFoundError, RateLimitError, UnauthorizedError, UpstreamError
@@ -127,6 +127,12 @@ STATEMENTS: dict[str, list[tuple[str, tuple[str, ...], tuple[str, ...], str, boo
 DERIVED = [("cash_flow", "Free Cash Flow", "Operating Cash Flow", "Capital Expenditure")]
 
 _corps: dict[str, Any] = {"at": 0.0, "map": {}}   # 종목 코드 → (고유번호, 회사명) — 하루 동안
+_corps_lock = asyncio.Lock()                        # 동시에 들어온 요청은 한 번만 받아 읽는다
+#: corpCode.xml 의 <list> — 12만 개 중 종목 코드가 있는(상장) 4천여 개만 고른다. 트리를 만들지 않는다
+#: (ElementTree 로 30MB 를 읽으면 작은 서버에서 50초 넘게 걸려 nginx 가 504 를 낸다)
+LIST_RE = re.compile(rb"<list>(.*?)</list>", re.S)
+TAG_RE = re.compile(rb"<(corp_code|corp_name|stock_code)>([^<]*)</\1>")
+LISTED_RE = re.compile(rb"<stock_code>\s*[0-9A-Z]{6}\s*</stock_code>")
 _months: dict[str, int] = {}                        # 고유번호 → 결산월
 
 
@@ -169,18 +175,24 @@ def parse_corp_codes(data: bytes) -> dict[str, tuple[str, str]]:
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         xml = zf.read(zf.namelist()[0])
     out: dict[str, tuple[str, str]] = {}
-    for item in ElementTree.fromstring(xml).iter("list"):
-        stock = (item.findtext("stock_code") or "").strip()
-        if stock:
-            out[stock] = ((item.findtext("corp_code") or "").strip(), (item.findtext("corp_name") or "").strip())
+    for block in LIST_RE.finditer(xml):
+        body = block.group(1)
+        if not LISTED_RE.search(body):
+            continue
+        tags = {k: v.strip().decode("utf-8", errors="replace") for k, v in TAG_RE.findall(body)}
+        if tags.get(b"corp_code"):
+            out[tags[b"stock_code"]] = (tags[b"corp_code"], html.unescape(tags.get(b"corp_name", "")))
     return out
 
 
 async def corp_for(stock_code: str, api_key: str) -> tuple[str, str]:
     """종목 코드 → (고유번호, 회사명). 목록은 하루 동안 프로세스에 둔다. 없는 종목은 NotFoundError."""
     if not _corps["map"] or time.time() - _corps["at"] > CORPS_TTL:
-        data = await http.amake_bytes_request(CORP_CODE_URL, params={"crtfc_key": api_key}, timeout=120)
-        _corps["map"], _corps["at"] = parse_corp_codes(data), time.time()
+        async with _corps_lock:
+            if not _corps["map"] or time.time() - _corps["at"] > CORPS_TTL:    # 기다리는 동안 다른 요청이 채웠을 수 있다
+                data = await http.amake_bytes_request(CORP_CODE_URL, params={"crtfc_key": api_key}, timeout=120)
+                _corps["map"] = await asyncio.to_thread(parse_corp_codes, data)    # 읽는 동안 다른 요청을 막지 않는다
+                _corps["at"] = time.time()
     corp = _corps["map"].get(stock_code)
     if corp is None:
         raise NotFoundError(f"{stock_code}: DART 에 없는 종목 코드입니다.")
