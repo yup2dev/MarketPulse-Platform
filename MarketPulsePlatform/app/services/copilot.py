@@ -54,6 +54,10 @@ SYSTEM = """너는 MarketPulse 금융 데이터 플랫폼의 분석 도우미다
 - 한국 종목은 6자리 코드(005930), 미국 종목은 티커(AAPL)로 쓴다. 종목 코드를 모르면 db provider 의 검색 모델로 찾는다.
 - db provider 의 시세 · 수익률은 일별 적재 값(마지막 종가)이다 — 실시간이 아니다. 기준일을 함께 밝힌다.
 - 한국 재무제표 · 공시는 dart, 미국 재무제표 · 공시는 sec 이다. 종목 조건 검색은 db 의 EquityScreener 를 쓴다.
+- kis 모델(EquityQuote 실시간 현재가 · EquityHistorical 차트 · StockRisk 베타 · 변동성 · 샤프 · 최대 낙폭 · AccountBalance 내 계좌 잔고)은
+  사용자 PC 의 Fetcher 에서 사용자 본인 KIS 키로 돈다 — Fetcher 가 실행 중이고 키를 넣어 두었을 때만 된다.
+  실패하면 Fetcher 실행과 키 설정(설정 › 증권 계좌)을 안내한다. 주문은 보낼 수 없다 (OrderPreview 는 미리보기뿐).
+- 이동평균 · RSI · MACD · 볼린저는 <provider>/TechnicalSignals (원본 provider 의 EquityHistorical 파라미터를 그대로 쓴다).
 - 수치는 도구 결과에서만 인용한다. 조회가 실패하거나 데이터가 없으면 그렇다고 말하고, 추정한 수치를 만들지 않는다.
 
 답
@@ -86,18 +90,22 @@ def check_quota(key: str, limit: int, now: Optional[float] = None, what: str = "
 # ── 카탈로그 (프롬프트 캐시 앞부분 — 프로세스가 사는 동안 같은 글자) ──────────────────
 @lru_cache
 def catalog_text() -> str:
-    """운영자 키가 갖춰진 provider 의 서버 모델 목록. 사용자 PC(exe) 전용 모델은 뺀다."""
+    """운영자 키가 갖춰진 provider 의 서버 모델 목록 + 사용자 PC(exe)에서 도는 모델 목록 (키는 그 PC 에 — 운영자 키와 무관)."""
     registry = get_registry()
-    lines = []
+    lines, local = [], []
     for prov in sorted(registry.providers(), key=lambda p: p.name):
+        desc = (prov.description or "").strip().splitlines()[0] if prov.description else ""
+        local += [f"{prov.name}/{m}" for m, f in sorted(prov.fetcher_dict.items()) if str(f.target) == "local" and not f.admin_only]
         keys = prov.credential_keys
         if len(credential_store.get(keys, None)) != len(keys):
             continue
         models = sorted(m for m, f in prov.fetcher_dict.items() if str(f.target) != "local" and not f.admin_only)
         if models:
-            desc = (prov.description or "").strip().splitlines()[0] if prov.description else ""
             lines.append(f"- {prov.name}: {desc}\n  {', '.join(models)}")
-    return "provider · 모델 카탈로그\n" + "\n".join(lines)
+    out = "provider · 모델 카탈로그\n" + "\n".join(lines)
+    if local:
+        out += "\n\n사용자 PC 의 Fetcher 에서 도는 모델 (실행 중일 때만)\n  " + ", ".join(local)
+    return out
 
 
 def system_blocks(context: dict[str, Any]) -> list[dict[str, Any]]:
@@ -150,13 +158,16 @@ MCP_INSTRUCTIONS = """MarketPulse 금융 데이터 플랫폼 — 국내 · 미�
 - 한국 종목은 6자리 코드(005930), 미국 종목은 티커(AAPL). 종목 코드를 모르면 db provider 의 검색 모델로 찾는다.
 - db provider 의 시세 · 수익률은 일별 적재 값(마지막 종가)이다 — 실시간이 아니다. 기준일을 함께 밝힌다.
 - 한국 재무제표 · 공시는 dart, 미국은 sec. 종목 조건 검색은 db 의 EquityScreener.
+- kis 의 EquityQuote(실시간 시세) · EquityHistorical(차트) · StockRisk(베타 · 변동성 · 샤프 · 최대 낙폭) · AccountBalance(내 계좌 잔고)는
+  사용자 PC 의 Fetcher 가 켜져 있고 본인 KIS 키를 넣어 두었을 때만 된다. 주문은 보낼 수 없다.
+- 기술 지표(이동평균 · RSI · MACD · 볼린저)는 kis/TechnicalSignals 또는 yahoo/TechnicalSignals.
 - 수치는 도구 결과에서만 인용한다. 정보 제공이지 투자 권유가 아니다."""
 
 
 def mcp_tools() -> list[dict[str, Any]]:
     """MCP tools/list 꼴 — inputSchema · 읽기 전용 표시."""
     by_name = {t["name"]: t for t in TOOLS}
-    by_name["list_models"] = _tool("list_models", "조회할 수 있는 provider · 모델 카탈로그 (운영자 키가 갖춰진 서버 모델).", {}, [])
+    by_name["list_models"] = _tool("list_models", "조회할 수 있는 provider · 모델 카탈로그 (운영자 키가 갖춰진 서버 모델 + 사용자 PC Fetcher 모델).", {}, [])
     return [{"name": n, "description": by_name[n]["description"], "inputSchema": by_name[n]["input_schema"],
              "annotations": {"readOnlyHint": True, "openWorldHint": n == "get_data"}} for n in MCP_TOOL_NAMES]
 

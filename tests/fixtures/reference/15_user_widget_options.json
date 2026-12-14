@@ -236,5 +236,10 @@
  {"widget_id": "stock-financials", "opt_name": "tab.balance.pick", "opt_value": "Total Assets,Total Liabilities,Total Equity"},
  {"widget_id": "stock-financials", "opt_name": "tab.cash_flow.pick", "opt_value": "Operating Cash Flow,Capital Expenditure,Free Cash Flow"},
  {"widget_id": "stock-financials", "opt_name": "tab.ratios.pick", "opt_value": "Operating Margin,Net Margin,ROE"},
- {"widget_id": "stock-financials", "opt_name": "krProvider", "opt_value": "dart"}
+ {"widget_id": "stock-financials", "opt_name": "krProvider", "opt_value": "dart"},
+ {"widget_id": "kis-technicals", "opt_name": "x", "opt_value": "date"},
+ {"widget_id": "kis-technicals", "opt_name": "series", "opt_value": "close:종가,sma20:SMA 20,sma60:SMA 60,bb_upper:볼린저 상단,bb_lower:볼린저 하단"},
+ {"widget_id": "kis-technicals", "opt_name": "labels", "opt_value": "false"},
+ {"widget_id": "kis-technicals", "opt_name": "tab.rsi.series", "opt_value": "rsi14:RSI 14"},
+ {"widget_id": "kis-technicals", "opt_name": "tab.macd.series", "opt_value": "macd:MACD,macd_signal:시그널"}
 ]

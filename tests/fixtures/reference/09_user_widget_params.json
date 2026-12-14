@@ -37,5 +37,8 @@
  {"widget_id": "inst-performance", "param_seq": 0, "param_name": "institution", "bind_type": "INPUT", "param_value": "berkshire", "var_name": null, "label": "기관"},
  {"widget_id": "inst-holdings", "param_seq": 0, "param_name": "institution", "bind_type": "INPUT", "param_value": "berkshire", "var_name": null, "label": "기관"},
  {"widget_id": "bt-run-equity", "param_seq": 0, "param_name": "window", "bind_type": "INPUT", "param_value": "all", "var_name": null, "label": "기간"},
- {"widget_id": "stock-financials", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "annual", "var_name": null, "label": "주기"}
+ {"widget_id": "stock-financials", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "annual", "var_name": null, "label": "주기"},
+ {"widget_id": "kis-risk", "param_seq": 0, "param_name": "benchmark", "bind_type": "INPUT", "param_value": "kospi", "var_name": null, "label": "벤치마크"},
+ {"widget_id": "kis-risk", "param_seq": 1, "param_name": "period", "bind_type": "INPUT", "param_value": "1y", "var_name": null, "label": "기간"},
+ {"widget_id": "kis-technicals", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "1y", "var_name": null, "label": "기간"}
 ]

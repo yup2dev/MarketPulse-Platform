@@ -35,5 +35,8 @@
  {"widget_id": "stock-financials", "tab_seq": 0, "tab_code": "income", "label": "손익계산서", "filter": "stmt_income", "empty_text": null},
  {"widget_id": "stock-financials", "tab_seq": 1, "tab_code": "balance", "label": "재무상태표", "filter": "stmt_balance", "empty_text": null},
  {"widget_id": "stock-financials", "tab_seq": 2, "tab_code": "cash_flow", "label": "현금흐름표", "filter": "stmt_cash_flow", "empty_text": null},
- {"widget_id": "stock-financials", "tab_seq": 3, "tab_code": "ratios", "label": "재무비율", "filter": "stmt_ratios", "empty_text": "{symbol} 재무비율을 계산할 계정이 없어요"}
+ {"widget_id": "stock-financials", "tab_seq": 3, "tab_code": "ratios", "label": "재무비율", "filter": "stmt_ratios", "empty_text": "{symbol} 재무비율을 계산할 계정이 없어요"},
+ {"widget_id": "kis-technicals", "tab_seq": 0, "tab_code": "price", "label": "가격 · 이동평균", "filter": null, "empty_text": null},
+ {"widget_id": "kis-technicals", "tab_seq": 1, "tab_code": "rsi", "label": "RSI", "filter": null, "empty_text": null},
+ {"widget_id": "kis-technicals", "tab_seq": 2, "tab_code": "macd", "label": "MACD", "filter": null, "empty_text": null}
 ]

@@ -19,11 +19,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   KeyRound, Trash2, Save, ExternalLink, RefreshCw, ShieldCheck, Download, Sparkles,
-  CheckCircle2, XCircle, FlaskConical, LayoutGrid,
+  CheckCircle2, XCircle, FlaskConical, LayoutGrid, Landmark,
 } from 'lucide-react';
 import { notify, confirmDialog, keysAPI, providersAPI, conceptsAPI } from '../../common';
 import useFetcherHealth from '../../hooks/useFetcherHealth';
 import WidgetSettings from './WidgetSettings';
+import BrokerKeys from './BrokerKeys';
 
 const FETCHER_DOWNLOAD_URL = 'https://github.com/yup2dev/MarketPulse-Platform/releases/latest';
 
@@ -66,6 +67,8 @@ const AI_PROVIDERS = [
 const TABS = [
   // 'API 키' 탭은 뺐다 — 플랫폼은 사용자 키를 서버에 두지 않는다 (운영자 키 · 로컬 Fetcher 만)
   { id: 'widgets', label: '위젯',   icon: LayoutGrid },
+  // 증권 계좌 키는 이 PC 의 로컬 Fetcher 에만 저장한다 (서버로 보내지 않는다)
+  { id: 'broker',  label: '증권 계좌', icon: Landmark },
 ];
 
 export default function SettingsPage() {
@@ -84,7 +87,7 @@ export default function SettingsPage() {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setSearchParams(t.id === 'keys' ? {} : { tab: t.id }, { replace: true })}
+              onClick={() => setSearchParams(t.id === 'widgets' ? {} : { tab: t.id }, { replace: true })}
               className={`flex items-center gap-1.5 px-3 py-2 text-sm -mb-px border-b-2 transition-colors ${
                 active ? 'border-cyan-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'
               }`}
@@ -94,7 +97,7 @@ export default function SettingsPage() {
           );
         })}
       </div>
-      <WidgetSettings />
+      {tab === 'broker' ? <BrokerKeys /> : <WidgetSettings />}
     </div>
   );
 }

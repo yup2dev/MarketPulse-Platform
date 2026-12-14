@@ -140,3 +140,44 @@ export async function clearFetcherToken(token) {
     /* Fetcher 미실행/네트워크 — 무시 */
   }
 }
+
+// ── 이 PC 의 데이터 소스 키 (KIS 계좌 키 …) ──
+// 키는 로컬 Fetcher 에만 저장된다 (Windows DPAPI 암호화). 백엔드로는 보내지 않는다 — 여기 함수는 127.0.0.1 만 부른다.
+// GET 은 가린 값만 돌려준다. PUT/DELETE 는 JSON 본문이라 preflight 를 거친다 → 허용 origin 만.
+
+/** {keys: {kis: {appkey: 'PSab…' | null, …}}, fields: {kis: [...]}} — Fetcher 가 꺼져 있거나 구버전이면 null. */
+export async function getFetcherKeys(timeoutMs = 2000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${FETCHER_BASE}/keys`, { method: 'GET', signal: ctrl.signal, cache: 'no-store' });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body?.keys ? body : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function sendKeys(method, body) {
+  const res = await fetch(`${FETCHER_BASE}/keys`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.detail || `Fetcher ${res.status}`);
+  return out;
+}
+
+/** 키 저장 — values: {칸: 값}. 빈 문자열은 그 칸을 지운다. 입력하지 않은 칸은 보내지 않는다(그대로 둔다). */
+export function saveFetcherKeys(provider, values) {
+  return sendKeys('PUT', { provider, values });
+}
+
+/** 그 provider 의 키 전부 지우기. */
+export function clearFetcherKeys(provider) {
+  return sendKeys('DELETE', { provider });
+}

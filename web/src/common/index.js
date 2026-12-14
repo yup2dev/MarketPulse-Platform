@@ -21,6 +21,7 @@ export { useApi, request } from './api/useApi';
 export {
   FETCHER_BASE, FETCHER_WORKER_CONNECTED, pingFetcher, shutdownFetcher,
   getFetcherLink, setFetcherLink, syncFetcherToken, clearFetcherToken, isUsableToken,
+  getFetcherKeys, saveFetcherKeys, clearFetcherKeys,
 } from './api/localFetcher';
 export { errorMessage } from './api/errors';
 export { resultsMeta } from './api/mpResponse';

@@ -50,6 +50,10 @@ providers/models/<provider>/<모델>.py            provider 모델 — 표준 + 
   | `stock_ranking` (db · kis) | stk_cd · stk_nm · curr · close_price · change_rate | db: `sector` / kis: `volume` · `trade_value` |
   | `series` (fred · ecos · kosis) | date · symbol · value · name · unit | ecos: `stat_name` / kosis: `item_id` · `item_name` · `category_id` · `category_name` · `category2_*` |
   | `price_history` (yahoo) | date · open · high · low · close · volume | yahoo: `change` · `change_percent` |
+  | `equity_historical` (yahoo · kis) | date · open · high · low · close · volume | kis: `trade_value` |
+  | `stock_risk` (kis) | symbol · name · benchmark · start_date · end_date · observations · last_close · period_return · annual_return · annual_volatility · sharpe · beta · correlation · alpha · max_drawdown · benchmark_return | 계산은 `core/common/risk.py` |
+  | `account_balance` (kis, local) | symbol · name · quantity · avg_price · last_price · market_value · profit_loss · profit_loss_rate · weight (+ metadata 계좌 요약) | kis: `orderable_quantity` · `change_percent` · `purchase_amount` |
+  | `order_preview` (kis, local) | symbol · side · quantity · order_type · price · estimated_amount · status · message — 보내지 않는다 | kis: `account`(가림) · `env` · `tr_id` · `request_body` |
   | 산업 지표 (`industry_indicator` 상속, kosis) | date · category · value · unit · yoy · mom | kosis: `item_id` · `item_name` · `category_id` · `category_name` · `measure` · `flow` |
 - provider 를 전제한 기본값을 두지 않는다 (`curr="USD"`, `country="KR"` ✗) — 값은 provider 의 extract 가 채운다.
 - 파라미터도 같다 — 공통 파라미터만 표준에. 소스 고유 파라미터(KOSIS `prd_se` …)는 provider QueryParams 에.

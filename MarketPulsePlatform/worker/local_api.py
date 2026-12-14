@@ -5,6 +5,9 @@
   POST   /link         {linked} — 끄면 서버 연결을 닫고 요청을 받지 않는다 (프로세스는 계속)
   POST   /user-token   {token, backend} — 로그인한 화면이 fetcher 토큰을 넘긴다
   DELETE /user-token   {token} — 로그아웃. 저장된 토큰이 그 토큰일 때만 지운다
+  GET    /keys         이 PC 에 저장한 데이터 소스 키 — 있는지와 가린 값만 ({kis: {appkey: "PSab…", account: "1234****-01", …}})
+  PUT    /keys         {provider, values: {칸: 값}} — 빈 값은 지운다. 키는 이 PC 에만 (서버로 보내지 않는다)
+  DELETE /keys         {provider} — 그 provider 의 키를 전부 지운다
   POST   /shutdown     종료 (X-MarketPulse-Control 헤더 — 미리 묻기(preflight)를 거치게)
 
 /health 밖은 허용한 출처(ALLOWED_ORIGINS + MP_FETCHER_ORIGINS)의 화면만 부를 수 있다 —
@@ -18,6 +21,7 @@ from urllib.parse import urlsplit
 from aiohttp import web
 
 from MarketPulsePlatform.worker import __version__
+from MarketPulsePlatform.worker.keys import FIELDS
 from MarketPulsePlatform.worker.link import Link
 
 HOST, PORT = "127.0.0.1", 8765
@@ -59,7 +63,7 @@ def make_app(link: Link, stop: Callable[[], Awaitable[None]] | Callable[[], None
             response = web.Response(status=204)
             if request.headers.get("Origin") in origins or public:
                 _cors(request, response, origins, public)
-                response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+                response.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"
                 response.headers["Access-Control-Allow-Headers"] = f"Content-Type, {CONTROL_HEADER}"
                 response.headers["Access-Control-Allow-Private-Network"] = "true"
                 response.headers["Access-Control-Max-Age"] = "600"
@@ -100,6 +104,34 @@ def make_app(link: Link, stop: Callable[[], Awaitable[None]] | Callable[[], None
             link.update(token=None)
         return web.json_response(link.status())
 
+    def key_store():
+        if link.keys is None:
+            raise web.HTTPServiceUnavailable(text='{"detail": "키 저장소가 없습니다."}', content_type="application/json")
+        return link.keys
+
+    async def get_keys(request: web.Request) -> web.Response:
+        return web.json_response({"keys": key_store().status(), "fields": {p: [n for n, _ in f] for p, f in FIELDS.items()}})
+
+    async def put_keys(request: web.Request) -> web.Response:
+        body = await request.json()
+        provider = body.get("provider") if isinstance(body, dict) else None
+        values = body.get("values") if isinstance(body, dict) else None
+        if provider not in FIELDS or not isinstance(values, dict) or not all(isinstance(v, (str, type(None))) for v in values.values()):
+            return web.json_response({"detail": "provider 와 values({칸: 문자열})가 필요합니다."}, status=422)
+        try:
+            key_store().set(provider, values)
+        except ValueError as exc:
+            return web.json_response({"detail": str(exc)}, status=422)
+        return web.json_response({"keys": key_store().status()})
+
+    async def delete_keys(request: web.Request) -> web.Response:
+        body = await request.json()
+        provider = body.get("provider") if isinstance(body, dict) else None
+        if provider not in FIELDS:
+            return web.json_response({"detail": "provider 가 필요합니다."}, status=422)
+        key_store().clear(provider)
+        return web.json_response({"keys": key_store().status()})
+
     async def shutdown(request: web.Request) -> web.Response:
         if request.headers.get(CONTROL_HEADER) != "1":
             return web.json_response({"detail": f"{CONTROL_HEADER} 헤더가 필요합니다."}, status=403)
@@ -111,6 +143,7 @@ def make_app(link: Link, stop: Callable[[], Awaitable[None]] | Callable[[], None
         web.get("/health", health),
         web.get("/link", get_link), web.post("/link", set_link),
         web.post("/user-token", put_token), web.delete("/user-token", delete_token),
+        web.get("/keys", get_keys), web.put("/keys", put_keys), web.delete("/keys", delete_keys),
         web.post("/shutdown", shutdown),
     ])
     return app

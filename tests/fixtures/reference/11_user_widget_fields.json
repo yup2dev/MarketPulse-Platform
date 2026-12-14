@@ -136,5 +136,22 @@
  {"widget_id": "batch-runs", "field_seq": 4, "field_name": "rows", "field_role": "COLUMN", "label": "행", "format": "number", "width": 72, "sub_field": null, "quote_field": null},
  {"widget_id": "batch-runs", "field_seq": 5, "field_name": "tables", "field_role": "COLUMN", "label": "테이블별 행", "format": "muted", "width": null, "sub_field": null, "quote_field": null},
  {"widget_id": "batch-runs", "field_seq": 6, "field_name": "synced", "field_role": "COLUMN", "label": "운영 반영", "format": "muted", "width": 84, "sub_field": null, "quote_field": null},
- {"widget_id": "batch-runs", "field_seq": 7, "field_name": "message", "field_role": "COLUMN", "label": "메시지", "format": "muted", "width": 240, "sub_field": null, "quote_field": null}
+ {"widget_id": "batch-runs", "field_seq": 7, "field_name": "message", "field_role": "COLUMN", "label": "메시지", "format": "muted", "width": 240, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 0, "field_name": "symbol", "field_role": "COLUMN", "label": "종목", "format": "stock", "width": null, "sub_field": "name", "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 1, "field_name": "quantity", "field_role": "COLUMN", "label": "수량", "format": "number", "width": 64, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 2, "field_name": "avg_price", "field_role": "COLUMN", "label": "평균단가", "format": "price", "width": 88, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 3, "field_name": "last_price", "field_role": "COLUMN", "label": "현재가", "format": "price", "width": 88, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 4, "field_name": "profit_loss_rate", "field_role": "COLUMN", "label": "수익률", "format": "change", "width": 72, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 5, "field_name": "profit_loss", "field_role": "COLUMN", "label": "평가손익", "format": "number", "width": 96, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 6, "field_name": "market_value", "field_role": "COLUMN", "label": "평가금액", "format": "number", "width": 104, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-account", "field_seq": 7, "field_name": "weight", "field_role": "COLUMN", "label": "비중", "format": "bar", "width": 120, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 0, "field_name": "symbol", "field_role": "COLUMN", "label": "종목", "format": "stock", "width": null, "sub_field": "name", "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 1, "field_name": "beta", "field_role": "COLUMN", "label": "베타", "format": "number", "width": 64, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 2, "field_name": "correlation", "field_role": "COLUMN", "label": "상관", "format": "number", "width": 64, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 3, "field_name": "annual_volatility", "field_role": "COLUMN", "label": "연변동성", "format": "pct", "width": 76, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 4, "field_name": "sharpe", "field_role": "COLUMN", "label": "샤프", "format": "number", "width": 64, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 5, "field_name": "max_drawdown", "field_role": "COLUMN", "label": "최대 낙폭", "format": "change", "width": 80, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 6, "field_name": "period_return", "field_role": "COLUMN", "label": "기간 수익률", "format": "change", "width": 84, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 7, "field_name": "benchmark_return", "field_role": "COLUMN", "label": "지수 수익률", "format": "change", "width": 84, "sub_field": null, "quote_field": null},
+ {"widget_id": "kis-risk", "field_seq": 8, "field_name": "alpha", "field_role": "COLUMN", "label": "알파(연)", "format": "change", "width": 76, "sub_field": null, "quote_field": null}
 ]

@@ -90,5 +90,8 @@
  {"widget_id": "batch-jobs", "screen": "/admin", "tab": "batch", "pos_x": 0, "pos_y": 1, "pos_w": 12, "pos_h": 6},
  {"widget_id": "batch-runs", "screen": "/admin", "tab": "batch", "pos_x": 0, "pos_y": 7, "pos_w": 12, "pos_h": 7},
  {"widget_id": "stock-financials", "screen": "/stock", "tab": "financials", "pos_x": 0, "pos_y": 0, "pos_w": 12, "pos_h": 13},
- {"widget_id": "stock-financials", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null}
+ {"widget_id": "stock-financials", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "kis-account", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "kis-risk", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "kis-technicals", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null}
 ]

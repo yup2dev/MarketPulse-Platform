@@ -124,7 +124,7 @@ flowchart TB
 | **1. 데이터 소스 추가 = 등록 한 줄** | 라우터를 고치지 않아도 API 와 `/docs` 에 바로 뜹니다 | `providers/models/<p>/` 폴더 + `fetcher_dict={"FredSeries": …}` → `/api/data/fred/FredSeries` 자동 생성. 가공 모델(`process_models`)도 원본을 주는 provider 마다 자동 |
 | **2. 등록 이름이 곧 경로** | 표준 이름으로 여러 provider 를 묶은 가짜 경로가 없습니다 | `FredSeries` · `EcosSeries` · `KosisSeries` 는 각자의 경로. 같은 표준 모델을 상속하므로 칸은 같습니다 |
 | **3. 막히는 조회는 사용자 PC 가** | 서버 IP 에서 막히는 Yahoo 는 사용자 PC 의 Fetcher 가 받아 옵니다 | `target="local"` fetcher 만 위임하고 결과는 서버가 다시 검증. Fetcher exe 는 [Releases](https://github.com/yup2dev/MarketPulse-Platform/releases/latest), 꺼져 있으면 `503 fetcher_offline` |
-| **4. 사용자 키는 서버에 두지 않습니다** | 매매까지 되는 키(KIS 등)를 서버 DB 에 저장하지 않습니다 | 서버는 운영자 키(환경 변수)만 씁니다. 키가 없으면 `424 missing_key` → 위젯이 안내 |
+| **4. 사용자 키는 서버에 두지 않습니다** | 매매까지 되는 키(KIS 등)를 서버 DB 에 저장하지 않습니다 | 서버는 운영자 키(환경 변수)만 씁니다. 키가 없으면 `424 missing_key` → 위젯이 안내. 본인 계좌 키는 로컬 Fetcher 에 (DPAPI 암호화) |
 | **5. 위젯에 등록된 데이터만** | API 는 자동으로 생기지만 아무 조회나 열려 있지 않습니다 | 기본 위젯 · 내 위젯 행의 endpoint 가 가리키는 (provider, 모델)만 — 아니면 `404 api_not_registered` (`WIDGET_GATE` · `WIDGET_GATE_LOCAL`) |
 | **6. 선택지는 코드가 아니라 DB 행** | 메뉴 · 화면 · 탭, 위젯 코드표, provider 표시 정보, 퀀트 팩터 · 유니버스가 전부 DB 행입니다 | `menu_management` · `common_codes` · `data_sources` · `quant_factor_catalog` — 서버에 직접 적재하고 행을 고쳐 바꿉니다 |
 | **7. 같은 조회는 한 번** | 같은 캐시 키로 몰린 요청은 원본을 한 번만 부릅니다 | Redis 캐시 + 키 단위 락. 결과를 사용자끼리 나눠도 되는 provider 만 캐시 (`CACHE_PROVIDERS`) |
@@ -185,8 +185,8 @@ sequenceDiagram
 | 구분 | provider |
 |---|---|
 | 무키 공개 API | KRX · Nasdaq · nasdaqtrader · OECD · WSJ · SEC EDGAR |
-| 키 기반 (운영자 키) | FRED · ECOS · KOSIS · DART · FMP · Polygon · Alpha Vantage · Tiingo · EIA · BLS · 한국투자증권(KIS) · Social |
-| 사용자 PC 실행 | Yahoo Finance |
+| 키 기반 (운영자 키) | FRED · ECOS · KOSIS · DART · FMP · Polygon · Alpha Vantage · Tiingo · EIA · BLS · 한국투자증권(KIS 순위) · Social |
+| 사용자 PC 실행 | Yahoo Finance · 한국투자증권 시세 · 차트 · 위험 지표(베타 …) · 내 계좌 잔고 · 주문 미리보기 (본인 키는 그 PC 에만 — 설정 › 증권 계좌. 운영 서버에는 KIS 키를 두지 않음. 주문 보내기는 꺼져 있음) |
 | 적재 DB · 계산 | MarketPulse DB · MarketPulse(백테스트 · 퀀트 · 서버 상태) · QuantLib |
 
 </details>

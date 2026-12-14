@@ -16,6 +16,7 @@ import aiohttp
 
 from MarketPulsePlatform.core.abstract.fetcher import Fetcher
 from MarketPulsePlatform.worker import __version__, runner
+from MarketPulsePlatform.worker.keys import KeyStore
 from MarketPulsePlatform.worker.state import State
 
 log = logging.getLogger(__name__)
@@ -45,8 +46,10 @@ def socket_url(backend: str) -> str:
 class Link:
     """서버 연결 하나 — 상태(state)가 바뀌면 changed 로 다시 붙는다."""
 
-    def __init__(self, state: State, state_path: Path, fetchers: Mapping[str, type[Fetcher]]) -> None:
+    def __init__(self, state: State, state_path: Path, fetchers: Mapping[str, type[Fetcher]],
+                 keys: Optional[KeyStore] = None) -> None:
         self.state = state
+        self.keys = keys
         self.state_path = state_path
         self.fetchers = fetchers
         self.connected = False
@@ -130,7 +133,7 @@ class Link:
     async def _answer(self, ws: aiohttp.ClientWebSocketResponse, message: dict[str, Any]) -> None:
         async with self._slots:
             log.info("요청 %s/%s", message.get("provider"), message.get("model"))
-            reply = await runner.run(self.fetchers, message)
+            reply = await runner.run(self.fetchers, message, self.keys)
         if not ws.closed:
             await ws.send_str(json.dumps(reply, ensure_ascii=False))
 

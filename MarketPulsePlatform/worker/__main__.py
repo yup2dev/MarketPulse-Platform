@@ -11,7 +11,7 @@ from typing import Callable, Optional
 
 from aiohttp import web
 
-from MarketPulsePlatform.worker import __version__, catalog, local_api, state, tray
+from MarketPulsePlatform.worker import __version__, catalog, keys, local_api, state, tray
 from MarketPulsePlatform.worker.link import Link
 
 
@@ -34,7 +34,7 @@ async def main(on_ready: Optional[Callable[[Link, Callable[[], None]], None]] = 
     log = logging.getLogger("MarketPulseFetcher")
     path = state.home() / "state.json"
     fetchers = catalog.local_fetchers()
-    link = Link(state.State.load(path), path, fetchers)
+    link = Link(state.State.load(path), path, fetchers, keys.KeyStore(state.home() / "keys.dat"))
     stopped = asyncio.Event()
     runner = web.AppRunner(local_api.make_app(link, stopped.set), access_log=None)
     await runner.setup()

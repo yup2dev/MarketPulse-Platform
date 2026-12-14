@@ -126,5 +126,15 @@
  {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 2, "option_value": "3y", "label": "3Y", "option_params": "months=36"},
  {"widget_id": "bt-run-equity", "param_seq": 0, "option_seq": 3, "option_value": "1y", "label": "1Y", "option_params": "months=12"},
  {"widget_id": "stock-financials", "param_seq": 0, "option_seq": 0, "option_value": "annual", "label": "연간", "option_params": "limit=5"},
- {"widget_id": "stock-financials", "param_seq": 0, "option_seq": 1, "option_value": "quarter", "label": "분기", "option_params": "limit=8"}
+ {"widget_id": "stock-financials", "param_seq": 0, "option_seq": 1, "option_value": "quarter", "label": "분기", "option_params": "limit=8"},
+ {"widget_id": "kis-risk", "param_seq": 0, "option_seq": 0, "option_value": "kospi", "label": "KOSPI", "option_params": null},
+ {"widget_id": "kis-risk", "param_seq": 0, "option_seq": 1, "option_value": "kosdaq", "label": "KOSDAQ", "option_params": null},
+ {"widget_id": "kis-risk", "param_seq": 0, "option_seq": 2, "option_value": "kospi200", "label": "KOSPI200", "option_params": null},
+ {"widget_id": "kis-risk", "param_seq": 1, "option_seq": 0, "option_value": "6mo", "label": "6M", "option_params": null},
+ {"widget_id": "kis-risk", "param_seq": 1, "option_seq": 1, "option_value": "1y", "label": "1Y", "option_params": null},
+ {"widget_id": "kis-risk", "param_seq": 1, "option_seq": 2, "option_value": "3y", "label": "3Y", "option_params": null},
+ {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 0, "option_value": "3mo", "label": "3M", "option_params": null},
+ {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 1, "option_value": "6mo", "label": "6M", "option_params": null},
+ {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 2, "option_value": "1y", "label": "1Y", "option_params": null},
+ {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 3, "option_value": "3y", "label": "3Y", "option_params": null}
 ]
