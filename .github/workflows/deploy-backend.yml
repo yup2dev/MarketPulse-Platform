@@ -82,9 +82,12 @@ jobs:
             # compose 파일은 저장소가 기준 — 바꾸기 전 것은 되돌릴 때 쓴다
             cp docker-compose.yml docker-compose.yml.prev
             cp /tmp/marketpulse-deploy/docker-compose.yml docker-compose.yml
-            # DB 백업 — 새 이미지로 바꾸기 직전 상태 (쓰는 중에도 안전한 sqlite .backup, 최근 2개만)
+            # DB 백업 — 새 이미지로 바꾸기 직전 상태 (쓰는 중에도 안전한 sqlite .backup)
             sudo sqlite3 data/marketpulse.db ".backup data/marketpulse.db.bak-deploy-$(date +%Y%m%d%H%M%S)"
-            ls -1t data/marketpulse.db.bak-deploy-* | tail -n +3 | xargs -r sudo rm -f
+            # 백업은 최근 2개만 — 배포 백업(bak-deploy-*)과 손으로 만든 백업(pre-*)을 합쳐서 (하나 1.6GB, 디스크 20GB)
+            # find 를 쓴다: 한쪽 이름이 없을 때 ls 글롭은 실패하고 pipefail 이 배포를 멈춘다
+            find data -maxdepth 1 -type f \( -name 'marketpulse.db.bak-deploy-*' -o -name 'marketpulse.db.pre-*' \) -printf '%T@ %p\n' \
+              | sort -rn | tail -n +3 | cut -d' ' -f2- | xargs -r sudo rm -f
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             APP_IMAGE="$IMAGE" docker compose pull app
             docker logout ghcr.io
