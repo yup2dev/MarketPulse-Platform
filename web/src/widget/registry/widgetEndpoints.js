@@ -52,6 +52,7 @@ import HoldingsWidget from '../widgets/portfolio/HoldingsWidget';
 import WatchlistWidget from '../widgets/portfolio/WatchlistWidget';
 import AlertsWidget from '../widgets/portfolio/AlertsWidget';
 import ScreenerWidget from '../widgets/portfolio/ScreenerWidget';
+import NotesWidget from '../widgets/portfolio/NotesWidget';
 
 export const WIDGET_ENDPOINTS = {
   // 리디자인 차트 — 비교 · 지표 · 매크로 겹침 · 이벤트 · 분할 · 그리기 (Chart.dc.html)
@@ -84,6 +85,17 @@ export const WIDGET_ENDPOINTS = {
   'my-alerts': {
     title:     'Alerts',
     component: AlertsWidget,
+  },
+  // 투자 메모 — 전체 (/api/notes)
+  'my-notes': {
+    title:     'Notes',
+    component: NotesWidget,
+  },
+  // 투자 메모 — 머리줄 종목의 메모만 (종목 화면)
+  'stock-notes': {
+    title:     'Notes',
+    component: NotesWidget,
+    propsFrom: ['symbol'],
   },
   // 종목 스크리너 — 프리셋 · 조건 · 저장 (/api/screener)
   'stock-screener': {

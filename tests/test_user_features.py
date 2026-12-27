@@ -261,3 +261,21 @@ def test_copilot_performance_and_alert_tools(client, auth):
     alerts = json.loads(text)["alerts"]
     assert not err and alerts[0]["symbol"] == "AAPL" and alerts[0]["active"] is True and "500" in alerts[0]["condition"]
     assert asyncio.run(svc.run_tool("my_alerts", {}, CommandContext(executor=None, user_id=None)))[1] is True
+
+
+# ── 메모 ────────────────────────────────────────────────────
+def test_notes_crud_filter_and_isolation(client, login):
+    me, other = login("me@example.com"), login("other@example.com")
+    a = client.post("/api/notes", json={"ticker_cd": "005930.KS", "title": "실적", "content": "HBM 비중 확인"}, headers=me).json()["results"][0]
+    b = client.post("/api/notes", json={"content": "금리 인하 시나리오", "pinned": True, "color": "blue"}, headers=me).json()["results"][0]
+    assert a["ticker_cd"] == "005930" and b["ticker_cd"] is None
+    assert [n["note_id"] for n in client.get("/api/notes", headers=me).json()["results"]] == [b["note_id"], a["note_id"]]   # 고정 먼저
+    assert [n["note_id"] for n in client.get("/api/notes?ticker_cd=005930", headers=me).json()["results"]] == [a["note_id"]]
+    assert [n["note_id"] for n in client.get("/api/notes?q=hbm", headers=me).json()["results"]] == [a["note_id"]]
+    up = client.put(f"/api/notes/{a['note_id']}", json={"ticker_cd": "", "pinned": True}, headers=me).json()["results"][0]
+    assert up["ticker_cd"] is None and up["pinned"] is True and up["content"] == "HBM 비중 확인"
+    assert client.get("/api/notes", headers=other).json()["results"] == []
+    assert client.put(f"/api/notes/{a['note_id']}", json={"content": "x"}, headers=other).status_code == 404
+    assert client.post("/api/notes", json={"content": "", "color": "default"}, headers=me).status_code in (400, 422)
+    assert client.delete(f"/api/notes/{a['note_id']}", headers=me).status_code == 200
+    assert len(client.get("/api/notes", headers=me).json()["results"]) == 1

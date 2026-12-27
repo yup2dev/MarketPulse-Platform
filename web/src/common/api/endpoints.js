@@ -39,21 +39,6 @@ export const portfolioAPI = {
     apiClient.get(`${UP}/price-at-date?ticker=${encodeURIComponent(ticker)}&date=${date}`),
 };
 
-// ─── API Keys API ─────────────────────────────────────────────────────────────
-// 키는 백엔드에 저장되지 않고 '내 Fetcher 워커(WS)'로 위임되어 내 PC keystore에 적용된다.
-export const keysAPI = {
-  list:   ()              => apiClient.get(`${API_BASE}/keys`),
-  set:    (data)          => apiClient.post(`${API_BASE}/keys`, data),
-  delete: (provider)      => apiClient.del(`${API_BASE}/keys/${provider}`),
-  // body 생략 → 저장된 키로 검증. 결과 { ok: true|false|null(미지원), message }
-  test:   (provider, body) => apiClient.post(`${API_BASE}/keys/${provider}/test`, body || {}),
-};
-
-// ─── Concepts API (provider 무관 지표) ────────────────────────────────────────
-export const conceptsAPI = {
-  list: () => apiClient.get(`${API_BASE}/concepts`),
-};
-
 // ─── Providers API ────────────────────────────────────────────────────────────
 // 등록된 fetcher provider 목록 + 카테고리(=model) 지원 현황 + 키 설정 상태.
 // UniversalWidget의 provider 셀렉터가 "이 위젯의 model을 지원하는 provider"만
@@ -76,7 +61,7 @@ export const providersAPI = {
   invalidate: () => { _providersPromise = null; },
 };
 
-// ─── Export API ───────────────────────────────────────────────────────────────
+// ─── User Widgets API ─────────────────────────────────────────────────────────
 // 사용자 정의 위젯 (API → 매핑 → 위젯 → 화면 등록). 정의 목록은 store/userWidgetStore 가 들고 있다.
 export const userWidgetsAPI = {
   codes:  ()         => apiClient.get(`${API_BASE}/user-widgets/codes`),
@@ -162,12 +147,6 @@ export const schemaAPI = {
   },
 };
 
-export const exportAPI = {
-  portfolioCSV:   (id) => apiClient.get(`${API_BASE}/export/portfolio/${id}/csv`),
-  portfolioExcel: (id) => apiClient.get(`${API_BASE}/export/portfolio/${id}/excel`),
-  portfolioPDF:   (id) => apiClient.get(`${API_BASE}/export/portfolio/${id}/pdf`),
-};
-
 // ─── Workspace API ────────────────────────────────────────────────────────────
 export const workspaceAPI = {
   list:       (screen)       => apiClient.get(`${API_BASE}/workspace?screen=${encodeURIComponent(screen)}`),
@@ -197,14 +176,6 @@ export const watchlistAPI = {
 };
 
 // ─── Screener API ────────────────────────────────────────────────────────────
-// ─── Ranking API ─────────────────────────────────────────────────────────────
-export const rankingAPI = {
-  get: ({ market = 'all', sortBy = 'gainers', period = '1d', limit = 50 } = {}) =>
-    apiClient.get(`${API_BASE}/stock/ranking?market=${market}&sort_by=${sortBy}&period=${period}&limit=${limit}`),
-  getLive: ({ market = 'all', sortBy = 'gainers', limit = 50 } = {}) =>
-    apiClient.get(`${API_BASE}/stock/ranking/live?market=${market}&sort_by=${sortBy}&limit=${limit}`),
-};
-
 const SC = `${API_BASE}/screener`;
 export const screenerAPI = {
   screen:       (filters, limit = 100) => apiClient.post(`${SC}/screen`, { filters, limit }),

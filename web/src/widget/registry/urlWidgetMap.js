@@ -17,7 +17,8 @@ export const SCREENS = {
       // 한 위젯이 화면을 채운다
       chart: {
         defaultWidgets: [{ id: 'chart-studio-1', type: 'chart-studio', x: 0, y: 0, w: 12, h: 12 }],
-        widgets: [{ id: 'chart-studio', name: 'Chart', description: 'Compare, indicators, macro overlay, events, split view, drawing' }],
+        widgets: [{ id: 'chart-studio', name: 'Chart', description: 'Compare, indicators, macro overlay, events, split view, drawing' },
+          { id: 'stock-notes', name: 'Notes', description: 'Your notes on the selected stock' }],
       },
     },
   },
@@ -47,8 +48,10 @@ export const SCREENS = {
         widgets: [{ id: 'my-portfolio', name: 'Portfolio', description: 'Holdings, P&L, allocation and performance from your trades' }],
       },
       watchlist: {
-        defaultWidgets: [{ id: 'my-watchlist-1', type: 'my-watchlist', x: 0, y: 0, w: 12, h: 12 }],
-        widgets: [{ id: 'my-watchlist', name: 'Watchlist', description: 'Watchlist groups with last close and change' }],
+        defaultWidgets: [{ id: 'my-watchlist-1', type: 'my-watchlist', x: 0, y: 0, w: 12, h: 12 },
+          { id: 'my-notes-1', type: 'my-notes', x: 0, y: 12, w: 12, h: 10 }],
+        widgets: [{ id: 'my-watchlist', name: 'Watchlist', description: 'Watchlist groups with last close and change' },
+          { id: 'my-notes', name: 'Notes', description: 'Investment notes, optionally tied to a stock' }],
       },
       alerts: {
         defaultWidgets: [{ id: 'my-alerts-1', type: 'my-alerts', x: 0, y: 0, w: 12, h: 14 }],
