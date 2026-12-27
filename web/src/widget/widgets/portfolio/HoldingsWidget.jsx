@@ -3,12 +3,12 @@
  *   머리   포트폴리오 고르기 · 새로 만들기 · 지우기
  *   요약   평가액 · 투자 원금 · 평가 손익 · 실현 손익 · 하루 변동 (기준 통화로 환산 — USDKRW 일별 환율)
  *   보유   종목별 수량 · 평균 단가 · 종가 · 평가액 · 손익 · 비중
- *   비중   섹터 · 통화 도넛          성과  기간별 평가액 · 원금 선
+ *   비중   섹터 · 통화 도넛          성과  기간별 평가액 · 원금 선, 또는 시간가중수익률 · 벤치마크 선 + 수익률 · 변동성 · 최대 낙폭
  *   거래   넣기(매수 · 매도 · 배당) · 지우기 — 가진 것보다 많이 팔면 서버가 막는다 (oversell)
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
-import { confirmDialog, fmtCompact, fmtNumber, fmtPct, notify, portfolioAPI } from '../../../common';
+import { confirmDialog, fmtCompact, fmtNumber, fmtPct, notify, portfolioAPI, toneOf } from '../../../common';
 import WidgetCard from '../../../common/widget/WidgetCard';
 import { MpChart, MpGrid } from '../../engine';
 import {
@@ -16,6 +16,8 @@ import {
 } from './userShared';
 
 const PERIODS = ['1M', '3M', '6M', '1Y', 'YTD', 'ALL'];
+const PERF_VIEWS = [{ id: 'value', label: '평가액' }, { id: 'return', label: '수익률' }];
+const BENCH_NAMES = { '069500': 'KODEX 200', SPY: 'S&P 500' };
 const TX_TYPES = [{ id: 'BUY', label: '매수' }, { id: 'SELL', label: '매도' }, { id: 'DIVIDEND', label: '배당' }];
 const TX_LABEL = Object.fromEntries(TX_TYPES.map((t) => [t.id, t.label]));
 const EMPTY_TX = { transaction_type: 'BUY', ticker_cd: '', quantity: '', price: '', commission: '', transaction_date: today() };
@@ -29,6 +31,8 @@ export default function HoldingsWidget({ onRemove }) {
   const [summary, setSummary] = useState(null);
   const [alloc, setAlloc] = useState(null);
   const [perf, setPerf] = useState([]);
+  const [perfMeta, setPerfMeta] = useState(null);   // { benchmark, stats }
+  const [perfView, setPerfView] = useState('value');
   const [period, setPeriod] = useState('3M');
   const [txs, setTxs] = useState([]);
   const [tx, setTx] = useState(EMPTY_TX);
@@ -61,11 +65,14 @@ export default function HoldingsWidget({ onRemove }) {
   }, []);
 
   const loadPerf = useCallback(async (id, p) => {
-    if (!id) { setPerf([]); return; }
+    if (!id) { setPerf([]); setPerfMeta(null); return; }
     try {
-      setPerf(rowsOf(await portfolioAPI.getPerformance(id, p)));
+      const res = await portfolioAPI.getPerformance(id, p);
+      setPerf(rowsOf(res));
+      setPerfMeta(res?.extra || null);
     } catch {
       setPerf([]);
+      setPerfMeta(null);
     }
   }, []);
 
@@ -209,11 +216,16 @@ export default function HoldingsWidget({ onRemove }) {
               <section className={`${PANEL} min-h-[260px]`}>
                 <div className="flex items-center gap-2 px-3 py-1.5 border-b border-[var(--mp-tag)]">
                   <span className="text-[13px] font-bold flex-1">성과</span>
+                  <Seg label="보기" size="sm" value={perfView} onChange={setPerfView} items={PERF_VIEWS} />
                   <Seg label="기간" size="sm" value={period} onChange={setPeriod} items={PERIODS.map((p) => ({ id: p, label: p }))} />
                 </div>
+                <PerfStats meta={perfMeta} />
                 <div className="flex-1 min-h-[220px] p-2">
                   {perf.length > 1
-                    ? <MpChart rows={perf} options={{ type: 'line', x: 'date', series: [{ field: 'value', label: '평가액' }, { field: 'cost', label: '원금' }] }} />
+                    ? <MpChart rows={perf} options={perfView === 'return'
+                      ? { type: 'line', x: 'date', series: [{ field: 'twr_pct', label: '내 수익률 %' },
+                        ...(perfMeta?.benchmark ? [{ field: 'bench_pct', label: `${BENCH_NAMES[perfMeta.benchmark] || perfMeta.benchmark} %` }] : [])] }
+                      : { type: 'line', x: 'date', series: [{ field: 'value', label: '평가액' }, { field: 'cost', label: '원금' }] }} />
                     : <Empty>이 기간에 계산할 시세가 없어요</Empty>}
                 </div>
               </section>
@@ -252,5 +264,30 @@ export default function HoldingsWidget({ onRemove }) {
         )}
       </div>
     </WidgetCard>
+  );
+}
+
+/** 성과 한 줄 — 시간가중수익률 · 벤치마크 · 초과 · 변동성 · 최대 낙폭 (서버 extra.stats) */
+function PerfStats({ meta }) {
+  const st = meta?.stats;
+  if (!st || st.return_pct == null) return null;
+  const bench = meta.benchmark ? BENCH_NAMES[meta.benchmark] || meta.benchmark : null;
+  const items = [
+    ['수익률', fmtPct(st.return_pct), st.return_pct],
+    bench && st.benchmark_pct != null && [bench, fmtPct(st.benchmark_pct), st.benchmark_pct],
+    bench && st.excess_pct != null && ['초과', fmtPct(st.excess_pct), st.excess_pct],
+    st.volatility_pct != null && ['변동성(연)', fmtPct(st.volatility_pct, 1, { sign: false }), null],
+    ['최대 낙폭', fmtPct(st.max_drawdown_pct, 1), st.max_drawdown_pct || null],
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-1.5 text-[11px] border-b border-[var(--mp-tag)]"
+      title="시간가중수익률 — 추가 매수 · 매도 금액을 빼고 가격 변화만 잰 수익률">
+      {items.map(([label, value, tone]) => (
+        <span key={label} className="tabular-nums">
+          <span className="text-[var(--mp-muted)]">{label} </span>
+          <b style={tone != null ? { color: toneOf(tone) } : undefined}>{value}</b>
+        </span>
+      ))}
+    </div>
   );
 }

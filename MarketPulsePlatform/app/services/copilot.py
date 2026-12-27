@@ -7,7 +7,7 @@ Claude 를 부르는 길은 둘이다 — 사용자 키는 받지도 두지도 �
 도구 (Claude 가 고른다)
     describe_model(provider, model)                   파라미터 · 응답 필드
     get_data(provider, model, params)                 /api/data/{provider}/{model} 과 같은 길 (위젯 게이트 · 관리자 전용 확인 포함)
-    my_watchlists() · my_portfolios()                 로그인 사용자의 관심종목 · 포트폴리오 (읽기만)
+    my_watchlists() · my_portfolios() · my_portfolio_performance() · my_alerts()   로그인 사용자의 관심종목 · 포트폴리오 · 성과 · 알림 (읽기만)
     list_widgets(query)                               화면에 넣을 수 있는 위젯 (기본 제공 + 내 위젯)
     add_widget(widget_type, w, h)                     → SSE widget — 화면(DashboardPage)이 첫 칸에 추가한다
     create_dataset_widget(title, rows, chart_hint)    → SSE widget copilot/{id} — 행은 브라우저 localStorage 에 둔다
@@ -26,7 +26,7 @@ from typing import Any, AsyncIterator, Optional
 
 import anthropic
 
-from MarketPulsePlatform.app.db.orm import Portfolio, UserWidget, Watchlist
+from MarketPulsePlatform.app.db.orm import Alert, AlertHistory, Portfolio, UserWidget, Watchlist
 from MarketPulsePlatform.app.deps import credential_store, get_app_sessions, get_data_sessions, get_registry
 from MarketPulsePlatform.app.services import portfolio as calc
 from MarketPulsePlatform.app.services.model_schema import model_schema
@@ -134,6 +134,13 @@ TOOLS = [
           ["provider", "model"]),
     _tool("my_watchlists", "로그인 사용자의 관심종목 묶음과 종목별 마지막 종가 · 등락률.", {}, []),
     _tool("my_portfolios", "로그인 사용자의 포트폴리오 — 보유 종목 · 평가액 · 손익 · 섹터/통화 비중.", {}, []),
+    _tool("my_portfolio_performance",
+          "로그인 사용자 포트폴리오의 기간 성과 — 시간가중수익률(추가 매수 · 매도를 뺀 수익률) · 연 변동성 · 최대 낙폭 · "
+          "벤치마크(기본: KRW 는 KODEX 200, 그 밖은 SPY) 대비 초과 수익, 그리고 날짜별 추이 일부.",
+          {"portfolio": {"type": "string", "description": "포트폴리오 이름 (비우면 기본 포트폴리오)"},
+           "period": {"type": "string", "enum": ["1M", "3M", "6M", "1Y", "3Y", "YTD", "ALL"], "description": "기본 3M"},
+           "benchmark": {"type": "string", "description": "비교 종목 코드 (예: SPY, 069500). 'none' 이면 비교 안 함"}}, []),
+    _tool("my_alerts", "로그인 사용자의 가격 알림(켜짐 · 꺼짐, 조건)과 최근 울린 알림 이력.", {}, []),
     _tool("list_widgets", "화면에 추가할 수 있는 위젯 목록. query 로 이름 · 설명 · 묶음을 거른다.",
           {"query": {"type": "string", "description": "찾을 말 (비우면 전체)"}}, []),
     _tool("add_widget", "list_widgets 의 위젯을 사용자 화면에 추가한다.",
@@ -151,7 +158,7 @@ TOOLS = [
 
 # ── 도구 실행 ───────────────────────────────────────────────────────────────
 # ── MCP — 사용자 자신의 Claude 에게 여는 도구 (읽기만) ─────────────────────────────
-MCP_TOOL_NAMES = ("list_models", "describe_model", "get_data", "my_watchlists", "my_portfolios")
+MCP_TOOL_NAMES = ("list_models", "describe_model", "get_data", "my_watchlists", "my_portfolios", "my_portfolio_performance", "my_alerts")
 MCP_INSTRUCTIONS = """MarketPulse 금융 데이터 플랫폼 — 국내 · 미국 시세, 재무제표 · 공시(DART · SEC), 거시 지표, 내 관심종목 · 포트폴리오.
 
 - list_models 로 provider · 모델 카탈로그를 보고, 파라미터는 describe_model 로 확인한 뒤 get_data 로 조회한다.
@@ -161,6 +168,7 @@ MCP_INSTRUCTIONS = """MarketPulse 금융 데이터 플랫폼 — 국내 · 미�
 - kis 의 EquityQuote(실시간 시세) · EquityHistorical(차트) · StockRisk(베타 · 변동성 · 샤프 · 최대 낙폭) · AccountBalance(내 계좌 잔고)는
   사용자 PC 의 Fetcher 가 켜져 있고 본인 KIS 키를 넣어 두었을 때만 된다. 주문은 보낼 수 없다.
 - 기술 지표(이동평균 · RSI · MACD · 볼린저)는 kis/TechnicalSignals 또는 yahoo/TechnicalSignals.
+- 내 포트폴리오의 기간 수익률 · 위험(변동성 · 최대 낙폭) · 벤치마크 비교는 my_portfolio_performance, 가격 알림은 my_alerts.
 - 수치는 도구 결과에서만 인용한다. 정보 제공이지 투자 권유가 아니다."""
 
 
@@ -284,6 +292,45 @@ def _portfolios(user_id: str) -> str:
     return _fit({"portfolios": out}, "portfolios")
 
 
+def _portfolio_performance(inp: dict[str, Any], user_id: str) -> str:
+    name = _text(inp.get("portfolio"), "portfolio", required=False)
+    period = _text(inp.get("period"), "period", required=False) or "3M"
+    benchmark = _text(inp.get("benchmark"), "benchmark", required=False)
+    data_factory = get_data_sessions()
+    with get_app_sessions()() as db:
+        q = db.query(Portfolio).filter(Portfolio.user_id == user_id)
+        ps = q.order_by(Portfolio.is_default.desc(), Portfolio.created_at).all()
+        p = next((x for x in ps if x.name == name), None) if name else (ps[0] if ps else None)
+        if p is None:
+            return _dump({"error": "포트폴리오가 없습니다" if not name else f"'{name}' 포트폴리오가 없습니다",
+                          "portfolios": [x.name for x in ps]})
+        txs = calc.tx_dicts(p.transactions)
+        if data_factory is None:
+            series, extra = [], {"stats": None}
+        else:
+            with data_factory() as data:
+                series, extra = calc.performance_report(data, txs, p.currency or "KRW", period, benchmark)
+    step = max(1, len(series) // 30)            # 추이는 30점 안팎으로 솎는다 (마지막 날은 항상)
+    sampled = series[::step] + ([series[-1]] if series and (len(series) - 1) % step else [])
+    keep = ("date", "value", "cost", "twr_pct", "bench_pct")
+    return _fit({"portfolio": p.name, "currency": p.currency or "KRW", **extra,
+                 "rows": [{k: r.get(k) for k in keep if k in r} for r in sampled]})
+
+
+def _alerts(user_id: str) -> str:
+    from MarketPulsePlatform.app.services import alerts as checker
+
+    with get_app_sessions()() as db:
+        alerts = (db.query(Alert).filter(Alert.user_id == user_id, Alert.alert_type != "system")
+                  .order_by(Alert.is_active.desc(), Alert.created_at.desc()).all())
+        hist = (db.query(AlertHistory).join(Alert, Alert.alert_id == AlertHistory.alert_id)
+                .filter(Alert.user_id == user_id).order_by(AlertHistory.triggered_at.desc()).limit(20).all())
+        out = {"alerts": [{"symbol": a.ticker_cd, "condition": checker.describe(a), "active": bool(a.is_active),
+                           "memo": a.message, "last_triggered": a.last_triggered} for a in alerts],
+               "recent": [{"at": h.triggered_at, "message": h.message, "read": bool(h.is_sent)} for h in hist]}
+    return _fit(out, "alerts")
+
+
 def _widgets(user_id: Optional[str]) -> list[dict[str, Any]]:
     with get_app_sessions()() as db:
         q = db.query(UserWidget).filter(UserWidget.use_yn == "Y")
@@ -348,10 +395,12 @@ async def run_tool(name: str, inp: Any, ctx: CommandContext) -> tuple[str, bool,
             return _describe(inp), False, None
         if name == "get_data":
             return await _get_data(inp, ctx), False, None
-        if name in ("my_watchlists", "my_portfolios"):
+        if name in ("my_watchlists", "my_portfolios", "my_alerts", "my_portfolio_performance"):
             if not ctx.user_id:
                 return "로그인한 사용자만 볼 수 있습니다.", True, None
-            fn = _watchlists if name == "my_watchlists" else _portfolios
+            if name == "my_portfolio_performance":
+                return await asyncio.to_thread(_portfolio_performance, inp, ctx.user_id), False, None
+            fn = {"my_watchlists": _watchlists, "my_portfolios": _portfolios, "my_alerts": _alerts}[name]
             return await asyncio.to_thread(fn, ctx.user_id), False, None
         if name == "list_widgets":
             return await asyncio.to_thread(_list_widgets, inp, ctx.user_id), False, None

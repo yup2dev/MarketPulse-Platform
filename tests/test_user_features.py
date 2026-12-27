@@ -125,6 +125,37 @@ def test_portfolio_performance_and_price_at_date(client, auth):
     assert r.json()["results"] == {"ticker_cd": "AAPL", "date": D2.isoformat(), "price": 110.0}
 
 
+def test_portfolio_performance_benchmark_and_stats(client, auth, data_db):
+    with data_db() as db:   # 벤치마크 SPY: 400 → 420 (+5%)
+        db.add_all([s.MBS_IN_STK_STBD(stk_cd="SPY", stk_nm="SPY", curr="USD", close_price=400, base_ymd=D1),
+                    s.MBS_IN_STK_STBD(stk_cd="SPY", stk_nm="SPY", curr="USD", close_price=420, base_ymd=D2)])
+        db.commit()
+    pid = client.post("/api/user-portfolio/portfolios", json={"name": "P", "currency": "USD"}, headers=auth).json()["results"][0]["portfolio_id"]
+    client.post(f"/api/user-portfolio/portfolios/{pid}/transactions", json=_tx("AAPL", "BUY", 1, 90, D1.isoformat()), headers=auth)
+    body = client.get(f"/api/user-portfolio/portfolios/{pid}/performance?period=ALL", headers=auth).json()
+    assert body["extra"]["benchmark"] == "SPY"
+    assert [(r["twr_pct"], r["bench_pct"]) for r in body["results"]] == [(0.0, 0.0), (10.0, 5.0)]   # AAPL 100 → 110
+    stats = body["extra"]["stats"]
+    assert (stats["return_pct"], stats["benchmark_pct"], stats["excess_pct"], stats["max_drawdown_pct"]) == (10.0, 5.0, 5.0, 0.0)
+    none = client.get(f"/api/user-portfolio/portfolios/{pid}/performance?period=ALL&benchmark=none", headers=auth).json()
+    assert none["extra"]["benchmark"] is None and "bench_pct" not in none["results"][-1]
+
+
+def test_twr_ignores_added_money():
+    """더 사서 가치가 늘어도 수익이 아니다 — 가격 변화만 수익률에 들어간다."""
+    from MarketPulsePlatform.app.services import portfolio as calc
+
+    d1, d2, d3 = date(2026, 1, 2), date(2026, 1, 3), date(2026, 1, 4)
+    txs = [{"ticker_cd": "X", "transaction_type": "BUY", "quantity": 1, "price": 100, "transaction_date": d1},
+           {"ticker_cd": "X", "transaction_type": "BUY", "quantity": 9, "price": 100, "transaction_date": d2}]
+    closes = {"X": [(d1, 100.0), (d2, 100.0), (d3, 90.0)]}
+    rows = calc.performance(txs, closes, {"X": "USD"}, {}, "USD", d1)
+    assert [r["value"] for r in rows] == [100.0, 1000.0, 900.0]          # 가치는 10배로 늘었다가
+    assert [r["twr_pct"] for r in rows] == [0.0, 0.0, -10.0]             # 수익률은 가격만큼 (−10%)
+    stats = calc.risk_stats(rows)
+    assert stats["return_pct"] == -10.0 and stats["max_drawdown_pct"] == -10.0 and stats["benchmark_pct"] is None
+
+
 # ── 알림 ────────────────────────────────────────────────────
 def test_alerts_fire_once_and_unread(client, auth):
     def make(code, cond, v):
@@ -203,3 +234,30 @@ def test_batch_health_alerts_admins_once(client, login, data_db):
     assert any("stock_daily" in m and "yahoo rate limit" in m for m in msgs) and any("24시간" in m for m in msgs)
     assert client.get("/api/alerts", headers=admin).json()["results"] == []        # 시스템 알림은 목록에 없다
     assert client.get("/api/alerts/unread", headers=user).json()["results"]["unread"] == 0
+
+
+# ── Copilot · MCP 도구 (성과 · 알림) ─────────────────────────
+def test_copilot_performance_and_alert_tools(client, auth):
+    import asyncio
+    import json
+
+    from MarketPulsePlatform.app.services import copilot as svc
+    from MarketPulsePlatform.core.query import CommandContext
+
+    me = client.get("/api/auth/me", headers=auth).json()
+    user_id = me.get("user_id") or me.get("user", {}).get("user_id")
+    pid = client.post("/api/user-portfolio/portfolios", json={"name": "미국", "currency": "USD"}, headers=auth).json()["results"][0]["portfolio_id"]
+    client.post(f"/api/user-portfolio/portfolios/{pid}/transactions", json=_tx("AAPL", "BUY", 1, 90, D1.isoformat()), headers=auth)
+    client.post("/api/alerts/", json={"ticker_cd": "AAPL", "condition_type": "price_above", "threshold_value": 500}, headers=auth)
+    ctx = CommandContext(executor=None, user_id=user_id)
+
+    text, err, _ = asyncio.run(svc.run_tool("my_portfolio_performance", {"portfolio": "미국", "period": "ALL", "benchmark": "none"}, ctx))
+    body = json.loads(text)
+    assert not err and body["portfolio"] == "미국" and body["stats"]["return_pct"] == 10.0 and body["rows"][-1]["twr_pct"] == 10.0
+    text, err, _ = asyncio.run(svc.run_tool("my_portfolio_performance", {"portfolio": "없음"}, ctx))
+    assert "없습니다" in json.loads(text)["error"] and json.loads(text)["portfolios"] == ["미국"]
+
+    text, err, _ = asyncio.run(svc.run_tool("my_alerts", {}, ctx))
+    alerts = json.loads(text)["alerts"]
+    assert not err and alerts[0]["symbol"] == "AAPL" and alerts[0]["active"] is True and "500" in alerts[0]["condition"]
+    assert asyncio.run(svc.run_tool("my_alerts", {}, CommandContext(executor=None, user_id=None)))[1] is True

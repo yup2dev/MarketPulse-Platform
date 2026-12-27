@@ -7,7 +7,9 @@
   GET    /portfolios/{id}/holdings           보유 (거래에서 계산 · 마지막 적재일 종가로 평가)
   GET    /portfolios/{id}/summary            평가액 · 원가 · 손익 · 실현 손익 · 하루 변동 (포트폴리오 통화)
   GET    /portfolios/{id}/allocation         종목 · 섹터 · 통화별 비중
-  GET    /portfolios/{id}/performance?period=1M|3M|6M|1Y|YTD|ALL   가치 · 원가 추이
+  GET    /portfolios/{id}/performance?period=1M|3M|6M|1Y|YTD|ALL&benchmark=   가치 · 원가 · 시간가중수익률 추이
+         + 벤치마크 누적 % (bench_pct), extra.stats = 수익률 · 변동성 · 최대 낙폭 · 벤치마크 · 초과 수익.
+         benchmark 를 비우면 KRW 포트폴리오는 069500(KODEX 200), 그 밖은 SPY. 'none' 이면 비교하지 않는다.
   GET    /portfolios/{id}/transactions       거래 내역 (최근 순)
   POST   /portfolios/{id}/transactions       {ticker_cd, transaction_type(BUY · SELL · DIVIDEND), quantity, price, transaction_date, …}
   PUT    /portfolios/{id}/transactions/{tid} · DELETE …
@@ -29,7 +31,7 @@ from MarketPulsePlatform.app.auth import ConflictError
 from MarketPulsePlatform.app.db.orm import Holding, Portfolio, Transaction, User
 from MarketPulsePlatform.app.deps import get_current_user, get_data_db, get_db
 from MarketPulsePlatform.app.services import portfolio as calc
-from MarketPulsePlatform.app.services.quotes import close_history, fx_history, known_code, last_quotes, normalize_code, price_on
+from MarketPulsePlatform.app.services.quotes import fx_history, known_code, last_quotes, normalize_code, price_on
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
 
 router = APIRouter(prefix="/api/user-portfolio", tags=["portfolio"])
@@ -37,7 +39,6 @@ router = APIRouter(prefix="/api/user-portfolio", tags=["portfolio"])
 PROVIDER = "portfolio"
 MAX_PORTFOLIOS = 20
 MAX_TRANSACTIONS = 2000
-PERIODS = {"1M": 30, "3M": 91, "6M": 182, "1Y": 365, "3Y": 3 * 365}
 
 
 class LimitError(MpError):
@@ -132,16 +133,6 @@ def _with_summary(data: Optional[Session], p: Portfolio) -> dict[str, Any]:
     return {**p.to_dict(), "summary": summary, "transactions": len(p.transactions)}
 
 
-def _start(period: str, txs: list[dict[str, Any]]) -> date:
-    today = date.today()
-    p = period.upper()
-    if p == "YTD":
-        return date(today.year, 1, 1)
-    if p == "ALL":
-        return min((calc._day(t["transaction_date"]) for t in txs), default=today)
-    return today - timedelta(days=PERIODS.get(p, 30))
-
-
 # ── 포트폴리오 ──────────────────────────────────────────────
 @router.get("/portfolios")
 def list_portfolios(db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
@@ -225,16 +216,12 @@ def allocation(portfolio_id: str, db: Session = Depends(get_db), data: Optional[
 
 
 @router.get("/portfolios/{portfolio_id}/performance")
-def performance(portfolio_id: str, period: str = Query("3M"), db: Session = Depends(get_db),
-                data: Optional[Session] = Depends(get_data_db), user: User = Depends(get_current_user)) -> MpResponse:
+def performance(portfolio_id: str, period: str = Query("3M"), benchmark: Optional[str] = Query(None, max_length=20),
+                db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
+                user: User = Depends(get_current_user)) -> MpResponse:
     p = _portfolio(db, user.user_id, portfolio_id)
-    txs = _tx_dicts(p)
-    start = _start(period, txs)
-    codes = {t["ticker_cd"] for t in txs if t["transaction_type"] != "DIVIDEND"}
-    closes = close_history(data, codes, start - timedelta(days=10))
-    currencies = {c: q.get("currency") for c, q in last_quotes(data, codes).items()}
-    series = calc.performance(txs, closes, currencies, fx_history(data, start), p.currency or "KRW", start)
-    return MpResponse(results=series, provider=PROVIDER, extra={"period": period.upper(), "start": start.isoformat()})
+    series, extra = calc.performance_report(data, _tx_dicts(p), p.currency or "KRW", period, benchmark)
+    return MpResponse(results=series, provider=PROVIDER, extra=extra)
 
 
 @router.post("/portfolios/{portfolio_id}/refresh-prices")
