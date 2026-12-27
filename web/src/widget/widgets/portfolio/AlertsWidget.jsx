@@ -155,7 +155,7 @@ export default function AlertsWidget({ onRemove }) {
               {history.map((h) => (
                 <li key={h.history_id} className={`flex items-baseline gap-3 px-3 py-2 border-t border-[var(--mpc-grid)] text-xs ${h.is_sent ? 'text-[var(--mp-muted)]' : 'font-semibold'}`}>
                   <span className="w-[120px] flex-shrink-0 tabular-nums">{localTime(h.triggered_at)}</span>
-                  <span className="w-[64px] flex-shrink-0">{h.ticker_cd}</span>
+                  <span className="w-[64px] flex-shrink-0">{h.ticker_cd || (h.condition_type === 'batch' ? '배치' : '')}</span>
                   <span className="flex-1 min-w-0">{h.message}</span>
                 </li>
               ))}

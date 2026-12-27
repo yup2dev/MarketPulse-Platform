@@ -77,14 +77,24 @@ def check(app_db: Session, data_db: Optional[Session], user_id: Optional[str] = 
     return fired
 
 
-async def alert_loop(app_sessions: Callable[[], Any], data_sessions: Optional[Callable[[], Any]], minutes: int) -> None:
-    """앱이 떠 있는 동안 minutes(설정 ALERT_CHECK_MINUTES)마다 전체 알림 검사. 0 이면 돌지 않는다."""
+async def alert_loop(app_sessions: Callable[[], Any], data_sessions: Optional[Callable[[], Any]], minutes: int,
+                     batch_stale_hours: int = 0) -> None:
+    """앱이 떠 있는 동안 minutes(설정 ALERT_CHECK_MINUTES)마다 전체 알림 검사. 0 이면 돌지 않는다.
+    같은 주기에 배치 상태(services.batch_health)도 본다 — 관리자 알림."""
+    from MarketPulsePlatform.app.services import batch_health
+
     if not minutes or data_sessions is None:
         return
 
     def once() -> int:
         with app_sessions() as app_db, data_sessions() as data_db:
-            return len(check(app_db, data_db))
+            n = len(check(app_db, data_db))
+            try:
+                n += len(batch_health.check(app_db, data_db, batch_stale_hours))
+            except Exception:   # 배치 표가 없는 DB 등 — 가격 알림은 계속
+                app_db.rollback()
+                log.exception("batch health check failed")
+            return n
 
     while True:
         await asyncio.sleep(minutes * 60)

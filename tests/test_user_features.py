@@ -171,3 +171,35 @@ def test_screener_filters_sort_presets_and_saved(client, auth):
     assert [x["symbol"] for x in client.post(f"/api/screener/saved/{sid}/run", headers=auth).json()["results"]] == ["AAPL"]
     assert client.get("/api/screener/sectors", headers=auth).json()["results"] == ["Technology"]
     assert client.delete(f"/api/screener/saved/{sid}", headers=auth).status_code == 200
+
+
+# ── 배치 상태 알림 (관리자) ──────────────────────────────────
+def test_batch_health_alerts_admins_once(client, login, data_db):
+    from datetime import datetime
+
+    from MarketPulsePlatform.app.services import batch_health
+    from MarketPulsePlatform.providers.models.marketpulse.utils.schema import MBS_BATCH_RUN
+
+    admin, user = login("admin@example.com", admin=True), login("u@example.com")
+    now = datetime(2026, 12, 20, 3, 0)
+    MBS_BATCH_RUN.__table__.create(data_db.kw["bind"])
+    with data_db() as db:
+        db.add_all([
+            MBS_BATCH_RUN(run_id="sync-1", job="sync", status="success", started_at=datetime(2026, 12, 18, 22, 0),
+                          finished_at=datetime(2026, 12, 18, 22, 5)),
+            MBS_BATCH_RUN(run_id="stock_daily-1", job="stock_daily", status="failed", started_at=datetime(2026, 12, 19, 22, 30),
+                          message="yahoo rate limit"),
+            MBS_BATCH_RUN(run_id="fx-old", job="fx", status="failed", started_at=datetime(2026, 12, 1)),   # 48시간 밖
+        ])
+        db.commit()
+
+    with deps.get_app_sessions()() as app_db, data_db() as db:
+        fired = batch_health.check(app_db, db, stale_hours=24, now=now)
+        assert len(fired) == 2                                      # 실패 1 + 멈춤 1, 관리자 한 명
+        assert batch_health.check(app_db, db, stale_hours=24, now=now) == []   # 같은 일은 다시 안 알린다
+
+    assert client.get("/api/alerts/unread", headers=admin).json()["results"]["unread"] == 2
+    msgs = [h["message"] for h in client.get("/api/alerts/history", headers=admin).json()["results"]]
+    assert any("stock_daily" in m and "yahoo rate limit" in m for m in msgs) and any("24시간" in m for m in msgs)
+    assert client.get("/api/alerts", headers=admin).json()["results"] == []        # 시스템 알림은 목록에 없다
+    assert client.get("/api/alerts/unread", headers=user).json()["results"]["unread"] == 0

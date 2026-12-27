@@ -64,6 +64,7 @@ class Settings:
     copilot_model: str = "claude-opus-5-5"
     copilot_hourly_limit: int = 30
     alert_check_minutes: int = 15
+    batch_stale_hours: int = 30          # 운영 반영(sync)이 이만큼 없으면 관리자 알림 (0 = 끔)
     mcp_token_days: int = 30
     mcp_hourly_limit: int = 300
 
@@ -109,6 +110,7 @@ class Settings:
             copilot_model=env.get("COPILOT_MODEL") or "claude-opus-5-5",
             copilot_hourly_limit=int(env.get("COPILOT_HOURLY_LIMIT") or 30),
             alert_check_minutes=max(0, int(env.get("ALERT_CHECK_MINUTES") or 15)),
+            batch_stale_hours=max(0, int(env.get("BATCH_STALE_HOURS") or 30)),
             mcp_token_days=int(env.get("MCP_TOKEN_EXPIRE_DAYS") or 30),
             mcp_hourly_limit=int(env.get("MCP_HOURLY_LIMIT") or 300),
         )

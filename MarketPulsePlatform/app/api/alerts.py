@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from MarketPulsePlatform.app.db.orm import Alert, AlertHistory, User
 from MarketPulsePlatform.app.deps import get_current_user, get_data_db, get_db
 from MarketPulsePlatform.app.services import alerts as checker
+from MarketPulsePlatform.app.services import batch_health
 from MarketPulsePlatform.app.services.quotes import known_code, last_quotes, normalize_code
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
 
@@ -51,7 +52,7 @@ class AlertUpdateRequest(BaseModel):
 
 
 def _alert(db: Session, user_id: str, alert_id: str) -> Alert:
-    a = db.query(Alert).filter(Alert.alert_id == alert_id, Alert.user_id == user_id).first()
+    a = _own(db, user_id).filter(Alert.alert_id == alert_id).first()
     if a is None:
         raise NotFoundError("Alert not found")
     return a
@@ -69,7 +70,13 @@ def _rows(data: Optional[Session], alerts: list[Alert]) -> list[dict]:
 
 
 def _mine(db: Session, user_id: str):
+    """시스템 알림(배치 상태 — services.batch_health)까지 — 안 읽은 수 · 읽음 표시용."""
     return db.query(Alert).filter(Alert.user_id == user_id)
+
+
+def _own(db: Session, user_id: str):
+    """사용자가 만든 가격 알림만 — 목록 · 개수 제한 · 고치기 · 지우기."""
+    return _mine(db, user_id).filter(Alert.alert_type != batch_health.SYSTEM)
 
 
 @router.get("/unread")
@@ -106,7 +113,7 @@ def mark_read(db: Session = Depends(get_db), user: User = Depends(get_current_us
 def list_alerts(is_active: Optional[bool] = None, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
                 user: User = Depends(get_current_user)) -> MpResponse:
     fired = checker.check(db, data, user.user_id)
-    q = _mine(db, user.user_id)
+    q = _own(db, user.user_id)
     if is_active is not None:
         q = q.filter(Alert.is_active.is_(is_active))
     alerts = q.order_by(Alert.is_active.desc(), Alert.created_at.desc()).all()
@@ -117,7 +124,7 @@ def list_alerts(is_active: Optional[bool] = None, db: Session = Depends(get_db),
 @router.post("/", include_in_schema=False)
 def create_alert(body: AlertRequest, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
                  user: User = Depends(get_current_user)) -> MpResponse:
-    if _mine(db, user.user_id).count() >= MAX_ALERTS:
+    if _own(db, user.user_id).count() >= MAX_ALERTS:
         raise LimitError(f"알림은 {MAX_ALERTS}개까지 만들 수 있습니다")
     code = normalize_code(body.ticker_cd)
     if not known_code(data, code):
