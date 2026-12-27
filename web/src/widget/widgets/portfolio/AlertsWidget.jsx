@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BellRing, CheckCheck, Plus, Send, X } from 'lucide-react';
 import { alertAPI, notify, notifyAPI } from '../../../common';
 import WidgetCard from '../../../common/widget/WidgetCard';
+import useAuthStore from '../../../store/authStore';
 import { MpGrid } from '../../engine';
 import {
   BTN_GHOST, BTN_PRIMARY, Empty, FIELD, IconBtn, Labeled, PANEL, Seg, emitUserData, localTime, rowsOf,
@@ -170,8 +171,10 @@ export default function AlertsWidget({ onRemove }) {
   );
 }
 
-/** 텔레그램 연결 줄 — 서버에 봇이 없으면 그리지 않는다. 연결 링크를 연 뒤 이 창으로 돌아오면 다시 확인한다 */
+/** 텔레그램 연결 줄 — 서버에 봇이 없으면 사용자에게는 그리지 않고, 관리자에게만 '토큰 없음' 안내를 보인다.
+ *  연결 링크를 연 뒤 이 창으로 돌아오면 다시 확인한다 */
 function TelegramLink() {
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const [st, setSt] = useState(null);     // { available, linked, enabled, label }
   const [busy, setBusy] = useState(false);
 
@@ -209,7 +212,19 @@ function TelegramLink() {
     if (url) window.open(url, '_blank', 'noopener');
   });
 
-  if (!st?.available) return null;
+  if (!st) return null;
+  if (!st.available) {
+    if (!isAdmin) return null;
+    return (
+      <section className={`${PANEL} !flex-row flex-wrap items-center gap-2 px-3 py-2`}>
+        <Send size={13} className="text-[var(--mp-muted)]" aria-hidden="true" />
+        <span className="text-[13px] font-bold">텔레그램</span>
+        <span className="flex-1 min-w-[160px] text-xs text-[var(--mp-muted)]">
+          꺼져 있어요 — 서버 .env 에 TELEGRAM_BOT_TOKEN(@BotFather 로 만든 봇 토큰)을 넣고 앱을 다시 켜면 연결 버튼이 생겨요 (관리자에게만 보이는 안내)
+        </span>
+      </section>
+    );
+  }
   const on = st.linked && st.enabled;
   return (
     <section className={`${PANEL} !flex-row flex-wrap items-center gap-2 px-3 py-2`}>
