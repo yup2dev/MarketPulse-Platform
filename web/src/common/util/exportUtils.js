@@ -9,7 +9,8 @@
  * Widgets may add `exportValue` alongside their `render` function
  * so JSX rendering and raw data export stay independent.
  */
-import * as XLSX from 'xlsx';
+// xlsx 는 엑셀로 내보낼 때만 불러온다 (메인 번들에서 뺀다)
+const loadXLSX = () => import('xlsx');
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
@@ -68,8 +69,9 @@ export function downloadCSV(rows, columns, filename = 'export') {
  * @param {string}    filename
  * @param {string}    sheetName  Worksheet tab name (≤31 chars)
  */
-export function downloadExcel(rows, columns, filename = 'export', sheetName = 'Data') {
+export async function downloadExcel(rows, columns, filename = 'export', sheetName = 'Data') {
   if (!rows?.length || !columns?.length) return;
+  const XLSX = await loadXLSX();
 
   const headers  = columns.map(c => c.header);
   const dataRows = rows.map(row => columns.map(col => getExportValue(row, col)));
@@ -96,8 +98,9 @@ export function downloadExcel(rows, columns, filename = 'export', sheetName = 'D
  * @param {{ name, rows, columns }[]} sheets
  * @param {string} filename
  */
-export function downloadMultiSheetExcel(sheets, filename = 'export') {
+export async function downloadMultiSheetExcel(sheets, filename = 'export') {
   if (!sheets?.length) return;
+  const XLSX = await loadXLSX();
   const wb = XLSX.utils.book_new();
   sheets.forEach(({ name, rows, columns }) => {
     if (!rows?.length || !columns?.length) return;
