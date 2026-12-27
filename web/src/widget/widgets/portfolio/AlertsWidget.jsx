@@ -3,10 +3,11 @@
  *   만들기  종목 · 조건(가격 이상 · 이하 · 등락률 +% 이상 · -% 이하) · 기준값 · 메모
  *   목록    지금 값 · 켜고 끄기 · 지우기 — 한 번 울리면 꺼진다 (다시 켜면 또 본다)
  *   기록    울린 알림 — 안 읽은 것은 굵게, '모두 읽음'. 머리줄 종의 숫자와 같다 (mp:user-data)
+ *   텔레그램 서버에 봇이 있으면 연결 · 시험 · 해제 — 울린 알림을 텔레그램으로도 받는다 (/api/notify)
  */
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, CheckCheck, Plus, X } from 'lucide-react';
-import { alertAPI, notify } from '../../../common';
+import { BellRing, CheckCheck, Plus, Send, X } from 'lucide-react';
+import { alertAPI, notify, notifyAPI } from '../../../common';
 import WidgetCard from '../../../common/widget/WidgetCard';
 import { MpGrid } from '../../engine';
 import {
@@ -142,6 +143,8 @@ export default function AlertsWidget({ onRemove }) {
             : <Empty>{alerts ? '종목과 조건을 넣어 알림을 만들어 보세요' : '불러오는 중…'}</Empty>}
         </section>
 
+        <TelegramLink />
+
         <section className={PANEL}>
           <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--mp-tag)]">
             <BellRing size={13} className="text-[var(--mp-muted)]" aria-hidden="true" />
@@ -164,5 +167,60 @@ export default function AlertsWidget({ onRemove }) {
         </section>
       </div>
     </WidgetCard>
+  );
+}
+
+/** 텔레그램 연결 줄 — 서버에 봇이 없으면 그리지 않는다. 연결 링크를 연 뒤 이 창으로 돌아오면 다시 확인한다 */
+function TelegramLink() {
+  const [st, setSt] = useState(null);     // { available, linked, enabled, label }
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await notifyAPI.telegram();
+      setSt(Array.isArray(r?.results) ? r.results[0] : r?.results);
+    } catch {
+      setSt(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [load]);
+
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (ok) notify.success(ok);
+      await load();
+    } catch (e) {
+      notify.fail(e, '텔레그램 요청이 실패했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const link = () => run(async () => {
+    const r = await notifyAPI.linkTelegram();
+    const url = (Array.isArray(r?.results) ? r.results[0] : r?.results)?.url;
+    if (url) window.open(url, '_blank', 'noopener');
+  });
+
+  if (!st?.available) return null;
+  const on = st.linked && st.enabled;
+  return (
+    <section className={`${PANEL} !flex-row flex-wrap items-center gap-2 px-3 py-2`}>
+      <Send size={13} className="text-[var(--mp-muted)]" aria-hidden="true" />
+      <span className="text-[13px] font-bold">텔레그램</span>
+      <span className="flex-1 min-w-[160px] text-xs text-[var(--mp-muted)]">
+        {on ? `${st.label || '연결됨'} 으로 알림을 보내요` : st.linked ? '꺼져 있어요 (봇에서 /stop 했거나 봇을 차단함) — 다시 연결하세요' : '연결하면 울린 알림을 텔레그램으로도 받아요'}
+      </span>
+      {on && <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} disabled={busy} onClick={() => run(notifyAPI.testTelegram, '시험 메시지를 보냈어요')}>시험</button>}
+      {st.linked && <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} disabled={busy} onClick={() => run(notifyAPI.unlinkTelegram, '연결을 해제했어요')}>해제</button>}
+      {!on && <button type="button" className={`${BTN_PRIMARY} !h-7 !text-xs`} disabled={busy} onClick={link}>{st.linked ? '다시 연결' : '연결'}</button>}
+    </section>
   );
 }

@@ -204,6 +204,15 @@ export const alertAPI = {
   markRead:     ()             => apiClient.post(`${AL}/history/read`),
 };
 
+// ─── Notify API (텔레그램 연결) ──────────────────────────────────────────────
+const NF = `${API_BASE}/notify`;
+export const notifyAPI = {
+  telegram:     ()  => apiClient.get(`${NF}/telegram`),
+  linkTelegram: ()  => apiClient.post(`${NF}/telegram/link`),
+  testTelegram: ()  => apiClient.post(`${NF}/telegram/test`),
+  unlinkTelegram: () => apiClient.del(`${NF}/telegram`),
+};
+
 // ─── Notes API ──────────────────────────────────────────────────────────────
 const NT = `${API_BASE}/notes`;
 export const notesAPI = {

@@ -14,14 +14,14 @@ import uuid
 from datetime import datetime
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from MarketPulsePlatform.app.db.orm import Alert, AlertHistory, User
-from MarketPulsePlatform.app.deps import get_current_user, get_data_db, get_db
+from MarketPulsePlatform.app.deps import get_app_sessions, get_current_user, get_data_db, get_db
 from MarketPulsePlatform.app.services import alerts as checker
-from MarketPulsePlatform.app.services import batch_health
+from MarketPulsePlatform.app.services import batch_health, telegram
 from MarketPulsePlatform.app.services.quotes import known_code, last_quotes, normalize_code
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
 
@@ -110,9 +110,11 @@ def mark_read(db: Session = Depends(get_db), user: User = Depends(get_current_us
 
 @router.get("")
 @router.get("/", include_in_schema=False)
-def list_alerts(is_active: Optional[bool] = None, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
-                user: User = Depends(get_current_user)) -> MpResponse:
+def list_alerts(background: BackgroundTasks, is_active: Optional[bool] = None, db: Session = Depends(get_db),
+                data: Optional[Session] = Depends(get_data_db), user: User = Depends(get_current_user)) -> MpResponse:
     fired = checker.check(db, data, user.user_id)
+    if fired:   # 화면 밖(텔레그램)으로도 — 응답을 기다리게 하지 않는다
+        background.add_task(telegram.deliver, get_app_sessions(), checker.outbound(fired))
     q = _own(db, user.user_id)
     if is_active is not None:
         q = q.filter(Alert.is_active.is_(is_active))

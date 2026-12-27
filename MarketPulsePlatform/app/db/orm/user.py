@@ -441,6 +441,20 @@ class UserNote(Base):
         }
 
 
+class UserNotifyChannel(Base):
+    """화면 밖 알림 받는 곳 — 사용자마다 채널 하나씩 (지금은 telegram). target 은 받는 주소(텔레그램 chat_id)이지 키가 아니다.
+    보내는 쪽 키(봇 토큰)는 운영자 키로 서버 환경 변수에만 둔다 (app/services/telegram)."""
+    __tablename__ = 'user_notify_channels'
+
+    user_id = Column(String(50), ForeignKey('users.user_id'), primary_key=True)
+    channel = Column(String(20), primary_key=True)
+    target = Column(String(100), nullable=False)
+    label = Column(String(100))
+    enabled = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class UserWorkspace(Base):
     """사용자 워크스페이스 레이아웃 저장"""
     __tablename__ = 'user_workspaces'

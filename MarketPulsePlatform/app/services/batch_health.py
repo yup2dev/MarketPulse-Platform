@@ -83,7 +83,7 @@ def check(app_db: Session, data_db: Optional[Session], stale_hours: int, now: Op
             app_db.add(h)
             alert.last_triggered = now
             alert.trigger_count = (alert.trigger_count or 0) + 1
-            fired.append(h.to_dict())
+            fired.append({**h.to_dict(), "user_id": user_id})
     if fired:
         app_db.commit()
     return fired

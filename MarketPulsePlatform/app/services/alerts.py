@@ -5,7 +5,8 @@
 
 언제 보나: 앱이 떠 있는 동안 ALERT_CHECK_MINUTES(기본 15분)마다 전체 · 사용자가 알림 목록을 열 때 그 사용자 것.
 시세는 배치가 하루 한 번 적재한다 — 같은 값으로 여러 번 봐도 알림은 한 번 울리고 꺼진다.
-알림 방법은 화면 안(in_app)뿐이다: 이력의 is_sent 는 '사용자가 봤다' 로 쓴다 (안 본 알림 = 머리줄 종 배지).
+알림은 화면 안(머리줄 종)에 남고, 텔레그램을 연결한 사용자에게는 그쪽으로도 보낸다 (services.telegram.deliver).
+이력의 is_sent 는 '사용자가 봤다' 로 쓴다 (안 본 알림 = 머리줄 종 배지). 울린 행(fired)에는 받을 user_id 가 붙는다.
 """
 import asyncio
 import logging
@@ -72,35 +73,41 @@ def check(app_db: Session, data_db: Optional[Session], user_id: Optional[str] = 
         a.is_active = False
         a.last_triggered = now
         a.trigger_count = (a.trigger_count or 0) + 1
-        fired.append(h.to_dict())
+        fired.append({**h.to_dict(), "user_id": a.user_id})
     app_db.commit()
     return fired
+
+
+def outbound(fired: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """울린 이력 → 화면 밖으로 보낼 [(user_id, 글)]."""
+    return [(f["user_id"], f.get("message") or "") for f in fired if f.get("user_id")]
 
 
 async def alert_loop(app_sessions: Callable[[], Any], data_sessions: Optional[Callable[[], Any]], minutes: int,
                      batch_stale_hours: int = 0) -> None:
     """앱이 떠 있는 동안 minutes(설정 ALERT_CHECK_MINUTES)마다 전체 알림 검사. 0 이면 돌지 않는다.
     같은 주기에 배치 상태(services.batch_health)도 본다 — 관리자 알림."""
-    from MarketPulsePlatform.app.services import batch_health
+    from MarketPulsePlatform.app.services import batch_health, telegram
 
     if not minutes or data_sessions is None:
         return
 
-    def once() -> int:
+    def once() -> list[dict[str, Any]]:
         with app_sessions() as app_db, data_sessions() as data_db:
-            n = len(check(app_db, data_db))
+            fired = check(app_db, data_db)
             try:
-                n += len(batch_health.check(app_db, data_db, batch_stale_hours))
+                fired += batch_health.check(app_db, data_db, batch_stale_hours)
             except Exception:   # 배치 표가 없는 DB 등 — 가격 알림은 계속
                 app_db.rollback()
                 log.exception("batch health check failed")
-            return n
+            return fired
 
     while True:
         await asyncio.sleep(minutes * 60)
         try:
-            n = await asyncio.to_thread(once)
-            if n:
-                log.info("alerts fired: %d", n)
+            fired = await asyncio.to_thread(once)
+            if fired:
+                log.info("alerts fired: %d", len(fired))
+                await telegram.deliver(app_sessions, outbound(fired))
         except Exception:   # 검사 하나가 실패해도 루프는 계속
             log.exception("alert check failed")

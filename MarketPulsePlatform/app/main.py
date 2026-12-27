@@ -33,12 +33,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from MarketPulsePlatform.app.deps import get_app_sessions, get_data_sessions, get_registry
     from MarketPulsePlatform.app.services.alerts import alert_loop
     from MarketPulsePlatform.app.services.data_catalog import sync_on_startup
+    from MarketPulsePlatform.app.services.telegram import poll_loop
 
     from MarketPulsePlatform.core.common.monitor import sampler_loop
 
     await asyncio.to_thread(sync_on_startup, get_app_sessions(), get_registry())
     tasks = [asyncio.create_task(sampler_loop()), asyncio.create_task(alert_loop(get_app_sessions(), get_data_sessions(), get_settings().alert_check_minutes,
-                                                                                get_settings().batch_stale_hours))]
+                                                                                get_settings().batch_stale_hours)),
+             asyncio.create_task(poll_loop(get_app_sessions()))]   # 토큰이 없으면 바로 끝난다
     try:
         yield
     finally:

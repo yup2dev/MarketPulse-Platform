@@ -67,6 +67,7 @@ class Settings:
     batch_stale_hours: int = 30          # 운영 반영(sync)이 이만큼 없으면 관리자 알림 (0 = 끔)
     mcp_token_days: int = 30
     mcp_hourly_limit: int = 300
+    telegram_bot_token: Optional[str] = field(default=None, repr=False)   # 운영자 봇 — 없으면 텔레그램 알림이 꺼진다
 
     def __post_init__(self) -> None:
         for name in ("widget_gate", "widget_gate_local"):
@@ -113,6 +114,7 @@ class Settings:
             batch_stale_hours=max(0, int(env.get("BATCH_STALE_HOURS") or 30)),
             mcp_token_days=int(env.get("MCP_TOKEN_EXPIRE_DAYS") or 30),
             mcp_hourly_limit=int(env.get("MCP_HOURLY_LIMIT") or 300),
+            telegram_bot_token=env.get("TELEGRAM_BOT_TOKEN") or None,
         )
 
 

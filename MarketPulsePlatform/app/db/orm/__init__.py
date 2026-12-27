@@ -15,7 +15,7 @@ from .data_catalog import (
 from .menu import MenuManagement
 from .user import (
     Alert, AlertHistory, Holding, Portfolio, SavedScreener, Transaction, User, UserApiKey, UserBacktestItem,
-    UserBacktestRun, UserNote, UserQuantPortfolio, UserQuantPortfolioItem, UserQuantStrategy, UserQuantStrategyFactor,
+    UserBacktestRun, UserNote, UserNotifyChannel, UserQuantPortfolio, UserQuantPortfolioItem, UserQuantStrategy, UserQuantStrategyFactor,
     UserScreenGroup, UserWidget, UserWidgetField, UserWidgetOption, UserWidgetOrigin, UserWidgetParam,
     UserWidgetParamOption, UserWidgetPref, UserWidgetPrefScreen, UserWidgetScreen, UserWidgetTab,
     UserWidgetTabItem, UserWorkspace, Watchlist, WatchlistItem, WidgetType,
@@ -27,7 +27,7 @@ __all__ = [
     "DataModel", "DataModelField", "DataModelHint", "DataModelParam", "DataModelProvider", "DataModelRoute", "DataSource",
     "MenuManagement",
     "Alert", "AlertHistory", "Holding", "Portfolio", "SavedScreener", "Transaction", "User", "UserApiKey",
-    "UserBacktestItem", "UserBacktestRun", "UserNote", "UserQuantPortfolio", "UserQuantPortfolioItem", "UserQuantStrategy",
+    "UserBacktestItem", "UserBacktestRun", "UserNote", "UserNotifyChannel", "UserQuantPortfolio", "UserQuantPortfolioItem", "UserQuantStrategy",
     "UserQuantStrategyFactor", "UserScreenGroup", "UserWidget", "UserWidgetField", "UserWidgetOption", "UserWidgetOrigin",
     "UserWidgetParam", "UserWidgetParamOption", "UserWidgetPref", "UserWidgetPrefScreen", "UserWidgetScreen",
     "UserWidgetTab", "UserWidgetTabItem", "UserWorkspace", "Watchlist", "WatchlistItem", "WidgetType",
