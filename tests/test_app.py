@@ -6,6 +6,36 @@ def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_health_ready(client):
+    res = client.get("/health/ready")
+    assert res.status_code == 200 and res.json() == {"status": "ok", "db": True, "cache": None}
+
+
+def test_health_ready_fails_without_db(client, monkeypatch):
+    def broken():
+        raise RuntimeError("db gone")
+
+    def sessions():
+        return broken
+
+    sessions.cache_clear = lambda: None   # deps.reset() 이 정리할 때 부른다
+    monkeypatch.setattr(deps, "get_app_sessions", sessions)
+    res = client.get("/health/ready")
+    assert res.status_code == 503 and res.json()["status"] == "fail" and res.json()["db"] is False
+
+
+def test_file_sqlite_uses_wal_and_busy_timeout(tmp_path):
+    from sqlalchemy import text
+
+    from MarketPulsePlatform.app.db.session import BUSY_TIMEOUT_MS, make_app_session_factory, make_session_factory
+
+    url = f"sqlite:///{(tmp_path / 'mp.db').as_posix()}"
+    for factory in (make_app_session_factory, make_session_factory):
+        with factory(url)() as db:
+            assert db.execute(text("PRAGMA journal_mode")).scalar() == "wal"
+            assert db.execute(text("PRAGMA busy_timeout")).scalar() == BUSY_TIMEOUT_MS
+
+
 def test_providers_catalog(client, reference):
     res = client.get("/api/providers").json()
     body = {p["id"]: p for p in res["providers"]}

@@ -92,9 +92,9 @@ jobs:
             APP_IMAGE="$IMAGE" docker compose pull app
             docker logout ghcr.io
             APP_IMAGE="$IMAGE" docker compose up -d --no-deps --force-recreate app || true
-            # 2분 안에 /health 가 되면 끝. 안 되면 이전 compose · 이미지로 되돌리고 실패로 끝낸다
+            # 2분 안에 /health/ready (앱 DB 까지 읽힘) 가 되면 끝. 안 되면 이전 compose · 이미지로 되돌리고 실패로 끝낸다
             for i in $(seq 1 24); do
-              if curl -fs http://localhost:8000/health >/dev/null; then
+              if curl -fs http://localhost:8000/health/ready >/dev/null; then
                 docker image prune -f
                 echo "=== deployed $IMAGE (was $PREV) ==="; exit 0
               fi

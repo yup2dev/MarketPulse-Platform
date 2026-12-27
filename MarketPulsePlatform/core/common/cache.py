@@ -37,6 +37,10 @@ class Cache(Protocol):
         """같은 키의 채우기를 한 줄로 세운다. 잠금을 얻었으면 True."""
         ...
 
+    async def ping(self) -> Optional[bool]:
+        """연결 상태 — 쓰는 캐시가 없으면 None (헬스 체크용)."""
+        ...
+
     async def invalidate_prefix(self, prefix: str) -> int:
         """prefix 로 시작하는 키를 지운다 (운영자용). 지운 개수."""
         ...
@@ -54,6 +58,9 @@ class NullCache:
     @asynccontextmanager
     async def lock(self, key: str) -> AsyncIterator[bool]:
         yield False
+
+    async def ping(self) -> Optional[bool]:
+        return None
 
     async def invalidate_prefix(self, prefix: str) -> int:
         return 0
@@ -84,6 +91,9 @@ class MemoryCache:
     async def lock(self, key: str) -> AsyncIterator[bool]:
         async with self._locks.setdefault(key, asyncio.Lock()):
             yield True
+
+    async def ping(self) -> Optional[bool]:
+        return True
 
     async def invalidate_prefix(self, prefix: str) -> int:
         keys = [k for k in self._items if k.startswith(prefix)]
@@ -126,6 +136,13 @@ class RedisCache:
             await self._client.set(key, json.dumps(value, ensure_ascii=False), ex=ttl)
         except Exception as exc:
             log.warning("캐시 쓰기 실패 (%s): %s", key, exc)
+
+    async def ping(self) -> Optional[bool]:
+        try:
+            return bool(await self._client.ping())
+        except Exception as exc:
+            log.warning("캐시 연결 확인 실패: %s", exc)
+            return False
 
     async def invalidate_prefix(self, prefix: str) -> int:
         """SCAN 으로 찾아 지운다 (KEYS 는 Redis 를 막는다). 장애면 0."""

@@ -243,7 +243,7 @@ exe  ──/ws/fetcher hello {토큰, 버전, 실행할 수 있는 모델}──
 | 화면 (Vercel `frontend`, finance.dns-co.kr) | Vercel Git 연동 (yup2dev 계정의 Vercel GitHub 앱) | main push → 운영, 다른 브랜치 → 미리보기. 루트 폴더 `web`, `npm run build`. `VITE_API_URL` 은 Vercel 환경 변수 |
 
 - 서버 배포는 `MarketPulsePlatform/**` · `pyproject.toml` · `Dockerfile` · `docker-compose.yml` 이 바뀐 push 에서만 돈다. 손으로는 Actions → Deploy Backend → Run workflow.
-- 바꾸기 전에 DB 를 `data/marketpulse.db.bak-deploy-<시각>` 으로 백업한다 (최근 2개). 2분 안에 `/health` 가 안 되면 이전 compose · 이미지로 되돌리고 실패로 끝난다.
+- 바꾸기 전에 DB 를 `data/marketpulse.db.bak-deploy-<시각>` 으로 백업한다 (최근 2개). 2분 안에 `/health/ready` (앱 DB `SELECT 1` 까지) 가 안 되면 이전 compose · 이미지로 되돌리고 실패로 끝난다.
 - 저장소 시크릿: `SERVER_HOST` · `SERVER_USER` · `SERVER_SSH_KEY`. 이미지 저장소(ghcr) 는 `GITHUB_TOKEN` 을 쓴다.
 - 서버의 `/opt/marketpulse/.env` (저장소에 두지 않는다): `SECRET_KEY` · `CORS_ORIGINS` · 운영자 키(`FRED_API_KEY` …, `.env.example`). DB 경로 · Redis · 쿠키 Secure 는 `docker-compose.yml` 이 정한다.
 - 서버에는 `local` extra(yfinance) 를 넣지 않는다 — 사용자 PC exe 전용. 사용자 키도 서버에 두지 않는다.

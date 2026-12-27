@@ -189,3 +189,14 @@ def test_null_cache_never_hits(fake_fred):
     ex = fred_executor(NullCache())
     run(ex.execute("fred", "FredSeries", {"symbol": "DGS10"}, KEY))
     assert run(ex.execute("fred", "FredSeries", {"symbol": "DGS10"}, KEY)).extra["cache"] == "miss"
+
+
+def test_ping_reports_cache_state():
+    class DownRedis:
+        async def ping(self):
+            raise ConnectionError("down")
+
+    assert run(NullCache().ping()) is None
+    assert run(MemoryCache().ping()) is True
+    assert run(RedisCache(fakeredis.FakeAsyncRedis()).ping()) is True
+    assert run(RedisCache(DownRedis()).ping()) is False

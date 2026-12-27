@@ -1,4 +1,4 @@
-"""토큰 · 백엔드 · 웹 연동 스위치 — 이 PC 사용자 폴더의 state.json (Windows %APPDATA%\MarketPulseFetcher).
+r"""토큰 · 백엔드 · 웹 연동 스위치 — 이 PC 사용자 폴더의 state.json (Windows %APPDATA%\MarketPulseFetcher).
 
 토큰은 로그인한 화면이 넣어 준 fetcher 토큰이다 (데이터 소스 키가 아니다). 이 PC 의 모든 탭이 공유한다.
 """

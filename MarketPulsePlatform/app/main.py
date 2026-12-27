@@ -68,7 +68,31 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:
+        """살아 있는지만 (컨테이너 healthcheck)."""
         return {"status": "ok"}
+
+    @app.get("/health/ready", tags=["system"])
+    async def health_ready() -> JSONResponse:
+        """요청을 받을 수 있는지 — 앱 DB 가 읽히면 200, 아니면 503 (배포 확인 · 외부 감시).
+        캐시는 결과에 적기만 한다: Redis 가 죽어도 조회는 원본으로 계속되기 때문 (core.common.cache)."""
+        import asyncio
+
+        from sqlalchemy import text
+
+        from MarketPulsePlatform.app.deps import get_app_sessions, get_executor
+
+        def db_ok() -> bool:
+            try:
+                with get_app_sessions()() as db:
+                    db.execute(text("SELECT 1"))
+                return True
+            except Exception:
+                return False
+
+        db = await asyncio.to_thread(db_ok)
+        cache = await get_executor().cache.ping()
+        body = {"status": "ok" if db else "fail", "db": db, "cache": cache}
+        return JSONResponse(status_code=200 if db else 503, content=body)
 
     include_routers(app, *ROUTER_PACKAGES)
     return app
