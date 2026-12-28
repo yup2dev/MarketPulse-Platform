@@ -48,9 +48,6 @@
 import ChartStudioWidget from '../widgets/chartstudio/ChartStudioWidget';
 import StrategySettings from '../widgets/quant/StrategySettings';
 import PortfolioSettings from '../widgets/quant/PortfolioSettings';
-import {
-  PortfolioAllocationWidget, PortfolioHoldingsWidget, PortfolioPerformanceWidget, PortfolioSummaryWidget, PortfolioTransactionsWidget,
-} from '../widgets/portfolio/PortfolioWidgets';
 import WatchlistWidget from '../widgets/portfolio/WatchlistWidget';
 import AlertsWidget from '../widgets/portfolio/AlertsWidget';
 import ScreenerWidget from '../widgets/portfolio/ScreenerWidget';
@@ -72,28 +69,6 @@ export const WIDGET_ENDPOINTS = {
   'quant-portfolio-settings': {
     title:     'Portfolio Settings',
     component: PortfolioSettings,
-  },
-  // 내 자산 — 거래 기록으로 계산하는 보유 · 손익 · 성과 (/api/user-portfolio)
-  // 머리줄(PortfolioBar)에서 고른 포트폴리오를 위젯마다 나눠 보여 준다 (기본 배치는 urlWidgetMap)
-  'portfolio-summary': {
-    title:     'Portfolio Summary',
-    component: PortfolioSummaryWidget,
-  },
-  'portfolio-holdings': {
-    title:     'Holdings',
-    component: PortfolioHoldingsWidget,
-  },
-  'portfolio-allocation': {
-    title:     'Allocation',
-    component: PortfolioAllocationWidget,
-  },
-  'portfolio-performance': {
-    title:     'Performance',
-    component: PortfolioPerformanceWidget,
-  },
-  'portfolio-transactions': {
-    title:     'Transactions',
-    component: PortfolioTransactionsWidget,
   },
   // 관심종목 묶음 (/api/watchlist)
   'my-watchlist': {

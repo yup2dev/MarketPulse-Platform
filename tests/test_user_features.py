@@ -1,10 +1,9 @@
-"""관심종목 · 포트폴리오 · 알림 · 스크리너 — 앱 DB(메모리) + 데이터 DB(임시 파일, 시세 · 마스터)."""
+"""관심종목 · 포트폴리오 · 알림 · 스크리너 — 운영처럼 앱 · 데이터 테이블이 한 SQLite 파일."""
 from datetime import date, timedelta
 
 import pytest
 
 from MarketPulsePlatform.app import deps
-from MarketPulsePlatform.app.db.session import make_session_factory
 from MarketPulsePlatform.providers.models.db.utils import schema as s
 
 D1, D2 = date(2026, 12, 10), date(2026, 12, 11)
@@ -13,7 +12,9 @@ D1, D2 = date(2026, 12, 10), date(2026, 12, 11)
 @pytest.fixture
 def data_db(tmp_path, monkeypatch):
     path = tmp_path / "data.db"
-    factory = make_session_factory(f"sqlite:///{path}")
+    monkeypatch.setenv("APP_DATABASE_URL", f"sqlite:///{path}")   # 운영처럼 앱 · 데이터 테이블이 한 파일
+    deps.reset()
+    factory = deps.get_app_sessions()
     s.Base.metadata.create_all(factory.kw["bind"])
     with factory() as db:
         db.add_all([
@@ -84,6 +85,13 @@ def _tx(code, kind, qty, price, day="2026-12-01", **kw):
     return {"ticker_cd": code, "transaction_type": kind, "quantity": qty, "price": price, "transaction_date": day, **kw}
 
 
+def _read(client, headers, model, pid=None, **params):
+    """읽기 모델 — /api/data/marketpulse/Portfolio<model>."""
+    r = client.get(f"/api/data/marketpulse/Portfolio{model}", params={"portfolio": pid, **params} if pid else params, headers=headers)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
 def test_portfolio_holdings_average_cost_realized_and_fx(client, auth):
     pid = client.post("/api/user-portfolio/portfolios", json={"name": "내 계좌", "currency": "KRW"},
                       headers=auth).json()["results"][0]["portfolio_id"]
@@ -93,34 +101,35 @@ def test_portfolio_holdings_average_cost_realized_and_fx(client, auth):
         assert client.post(f"{base}/transactions", json=body, headers=auth).status_code == 200, body
     assert client.post(f"{base}/transactions", json=_tx("AAPL", "SELL", 3, 100, "2026-12-05"), headers=auth).json()["detail"]["code"] == "oversell"
 
-    rows = {r["symbol"]: r for r in client.get(f"{base}/holdings", headers=auth).json()["results"]}
+    rows = {r["symbol"]: r for r in _read(client, auth, "Holdings", pid)["results"]}
     sam = rows["005930"]
     avg = (10 * 60000 + 1000 + 10 * 70000) / 20
     assert sam["quantity"] == 15 and sam["avg_cost"] == pytest.approx(avg)
     assert sam["realized_pnl"] == pytest.approx((80000 - avg) * 5)
     assert sam["market_value"] == 15 * 63000 and rows["AAPL"]["market_value"] == 220
 
-    summary = client.get(f"{base}/summary", headers=auth).json()["results"]
+    summary = _read(client, auth, "Summary", pid)["results"][0]
     assert summary["total_value"] == pytest.approx(15 * 63000 + 220 * 1500)                  # 달러는 마지막 환율(1500)로
     assert summary["total_cost"] == pytest.approx(15 * avg + 200 * 1500)
     assert summary["realized_pnl"] == pytest.approx((80000 - avg) * 5)
     assert summary["price_date"] == D2.isoformat() and summary["missing_fx"] == []
-    alloc = client.get(f"{base}/allocation", headers=auth).json()["results"]
-    assert {a["label"] for a in alloc["by_currency"]} == {"KRW", "USD"} and sum(a["weight"] for a in alloc["by_holding"]) == pytest.approx(100)
+    assert rows["AAPL"]["base_value"] == 220 * 1500 and rows["AAPL"]["base_currency"] == "KRW"
+    alloc = {by: _read(client, auth, "Allocation", pid, by=by)["results"] for by in ("currency", "holding")}
+    assert {a["label"] for a in alloc["currency"]} == {"KRW", "USD"} and sum(a["weight"] for a in alloc["holding"]) == pytest.approx(100)
 
-    txs = client.get(f"{base}/transactions", headers=auth).json()["results"]
-    assert [t["transaction_type"] for t in txs] == ["BUY", "SELL", "BUY", "BUY"] and txs[0]["name"] == "Apple"
+    txs = _read(client, auth, "Transactions", pid)["results"]
+    assert [t["transaction_type"] for t in txs] == ["BUY", "SELL", "BUY", "BUY"] and txs[0]["name"] == "Apple" and txs[0]["_type"] == "매수"
     # 첫 매수를 지우면 나중 매도(5주)는 둘째 매수(10주) 안이라 괜찮다
     first = txs[-1]["transaction_id"]
     assert client.delete(f"{base}/transactions/{first}", headers=auth).status_code == 200
-    assert {r["symbol"]: r["quantity"] for r in client.get(f"{base}/holdings", headers=auth).json()["results"]}["005930"] == 5
+    assert {r["symbol"]: r["quantity"] for r in _read(client, auth, "Holdings", pid)["results"]}["005930"] == 5
 
 
 def test_portfolio_performance_and_price_at_date(client, auth):
     pid = client.post("/api/user-portfolio/portfolios", json={"name": "P", "currency": "USD"}, headers=auth).json()["results"][0]["portfolio_id"]
     client.post(f"/api/user-portfolio/portfolios/{pid}/transactions", json=_tx("AAPL", "BUY", 1, 90, D1.isoformat()), headers=auth)
-    series = client.get(f"/api/user-portfolio/portfolios/{pid}/performance?period=ALL", headers=auth).json()["results"]
-    assert [(p["date"], p["value"], p["cost"]) for p in series] == [(D1.isoformat(), 100.0, 90.0), (D2.isoformat(), 110.0, 90.0)]
+    series = _read(client, auth, "Performance", pid, period="ALL")["results"]
+    assert sorted((p["date"], p["value"], p["cost"]) for p in series) == [(D1.isoformat(), 100.0, 90.0), (D2.isoformat(), 110.0, 90.0)]
     r = client.get(f"/api/user-portfolio/price-at-date?ticker=AAPL&date={(D2 + timedelta(days=3)).isoformat()}", headers=auth)
     assert r.json()["results"] == {"ticker_cd": "AAPL", "date": D2.isoformat(), "price": 110.0}
 
@@ -132,18 +141,46 @@ def test_portfolio_performance_benchmark_and_stats(client, auth, data_db):
         db.commit()
     pid = client.post("/api/user-portfolio/portfolios", json={"name": "P", "currency": "USD"}, headers=auth).json()["results"][0]["portfolio_id"]
     client.post(f"/api/user-portfolio/portfolios/{pid}/transactions", json=_tx("AAPL", "BUY", 1, 90, D1.isoformat()), headers=auth)
-    body = client.get(f"/api/user-portfolio/portfolios/{pid}/performance?period=ALL", headers=auth).json()
-    assert body["extra"]["benchmark"] == "SPY"
-    assert [(r["twr_pct"], r["bench_pct"]) for r in body["results"]] == [(0.0, 0.0), (10.0, 5.0)]   # AAPL 100 → 110
-    stats = body["extra"]["stats"]
+    body = _read(client, auth, "Performance", pid, period="ALL")
+    meta = body["extra"]["metadata"]
+    assert meta["benchmark"] == "SPY" and meta["benchmark_name"] == "SPY"
+    assert sorted((r["twr_pct"], r["bench_pct"]) for r in body["results"]) == [(0.0, 0.0), (10.0, 5.0)]   # AAPL 100 → 110
+    stats = meta["stats"]
     assert (stats["return_pct"], stats["benchmark_pct"], stats["excess_pct"], stats["max_drawdown_pct"]) == (10.0, 5.0, 5.0, 0.0)
-    none = client.get(f"/api/user-portfolio/portfolios/{pid}/performance?period=ALL&benchmark=none", headers=auth).json()
-    assert none["extra"]["benchmark"] is None and "bench_pct" not in none["results"][-1]
+    none = _read(client, auth, "Performance", pid, period="ALL", benchmark="none")
+    assert none["extra"]["metadata"]["benchmark"] is None and none["results"][-1]["bench_pct"] is None
+
+
+def test_portfolio_models_default_empty_and_isolation(client, auth, login):
+    """id 를 비우면 기본 포트폴리오, 없으면 empty_data, 남의 것은 404, 로그인 안 하면 401."""
+    url = "/api/data/marketpulse/PortfolioSummary"
+    r = client.get(url, headers=auth)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "empty_data"
+    first = client.post("/api/user-portfolio/portfolios", json={"name": "A"}, headers=auth).json()["results"][0]["portfolio_id"]
+    client.post("/api/user-portfolio/portfolios", json={"name": "B"}, headers=auth)
+    assert _read(client, auth, "Summary")["results"][0]["portfolio_id"] == first
+    r = client.get("/api/data/marketpulse/PortfolioHoldings", params={"portfolio": first}, headers=auth)
+    assert r.json()["detail"]["code"] == "empty_data"                                  # 거래가 없다
+    other = login("other@example.com")
+    for model in ("Summary", "Holdings", "Allocation", "Performance", "Transactions"):
+        r = client.get(f"/api/data/marketpulse/Portfolio{model}", params={"portfolio": first}, headers=other)
+        assert r.status_code == 404 and r.json()["detail"]["code"] == "not_found", model
+    client.cookies.clear()
+    assert client.get(url).status_code == 401
+
+
+def test_drawdown_follows_the_return_peak():
+    from MarketPulsePlatform.providers.models.marketpulse.utils import portfolio as calc
+
+    d = [date(2026, 1, i) for i in (2, 3, 4)]
+    txs = [{"ticker_cd": "X", "transaction_type": "BUY", "quantity": 1, "price": 100, "transaction_date": d[0]}]
+    rows = calc.performance(txs, {"X": [(d[0], 100.0), (d[1], 125.0), (d[2], 100.0)]}, {"X": "USD"}, {}, "USD", d[0])
+    assert [r["drawdown_pct"] for r in rows] == [0.0, 0.0, -20.0]
 
 
 def test_twr_ignores_added_money():
     """더 사서 가치가 늘어도 수익이 아니다 — 가격 변화만 수익률에 들어간다."""
-    from MarketPulsePlatform.app.services import portfolio as calc
+    from MarketPulsePlatform.providers.models.marketpulse.utils import portfolio as calc
 
     d1, d2, d3 = date(2026, 1, 2), date(2026, 1, 3), date(2026, 1, 4)
     txs = [{"ticker_cd": "X", "transaction_type": "BUY", "quantity": 1, "price": 100, "transaction_date": d1},

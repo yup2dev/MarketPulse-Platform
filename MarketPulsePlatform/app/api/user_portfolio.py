@@ -1,22 +1,17 @@
-"""내 포트폴리오 — 포트폴리오 · 거래 내역을 저장하고 보유 · 손익 · 비중 · 추이를 계산한다. /api/user-portfolio
+"""내 포트폴리오 — 포트폴리오 · 거래 내역을 저장한다. /api/user-portfolio
+
+보유 · 손익 · 비중 · 성과 · 거래 목록 읽기는 marketpulse provider 의 Portfolio* 모델이다 (/api/data/marketpulse/PortfolioHoldings …).
 
   GET    /portfolios                         내 포트폴리오 (+ 요약)
   POST   /portfolios                         {name, description?, currency(KRW · USD), benchmark?}
   GET    /portfolios/{id}                    하나 (+ 요약)
   PUT    /portfolios/{id}  ·  DELETE /portfolios/{id}
-  GET    /portfolios/{id}/holdings           보유 (거래에서 계산 · 마지막 적재일 종가로 평가)
-  GET    /portfolios/{id}/summary            평가액 · 원가 · 손익 · 실현 손익 · 하루 변동 (포트폴리오 통화)
-  GET    /portfolios/{id}/allocation         종목 · 섹터 · 통화별 비중
-  GET    /portfolios/{id}/performance?period=1M|3M|6M|1Y|YTD|ALL&benchmark=   가치 · 원가 · 시간가중수익률 추이
-         + 벤치마크 누적 % (bench_pct), extra.stats = 수익률 · 변동성 · 최대 낙폭 · 벤치마크 · 초과 수익.
-         benchmark 를 비우면 KRW 포트폴리오는 069500(KODEX 200), 그 밖은 SPY. 'none' 이면 비교하지 않는다.
-  GET    /portfolios/{id}/transactions       거래 내역 (최근 순)
   POST   /portfolios/{id}/transactions       {ticker_cd, transaction_type(BUY · SELL · DIVIDEND), quantity, price, transaction_date, …}
   PUT    /portfolios/{id}/transactions/{tid} · DELETE …
   POST   /portfolios/{id}/refresh-prices     보유 표(holdings)를 지금 값으로 다시 적는다
   GET    /price-at-date?ticker=&date=        그날 종가 (거래 입력 도움)
 
-거래를 바꾸면 보유 표(holdings)를 다시 적는다 — 보유는 언제나 거래에서 계산한 값이다 (app/services/portfolio).
+거래를 바꾸면 보유 표(holdings)를 다시 적는다 — 보유는 언제나 거래에서 계산한 값이다 (marketpulse provider 의 utils/portfolio).
 가진 수량보다 많이 파는 거래는 400 (oversell).
 """
 import uuid
@@ -30,9 +25,9 @@ from sqlalchemy.orm import Session
 from MarketPulsePlatform.app.auth import ConflictError
 from MarketPulsePlatform.app.db.orm import Holding, Portfolio, Transaction, User
 from MarketPulsePlatform.app.deps import get_current_user, get_data_db, get_db
-from MarketPulsePlatform.app.services import portfolio as calc
-from MarketPulsePlatform.app.services.quotes import fx_history, known_code, last_quotes, normalize_code, price_on
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
+from MarketPulsePlatform.providers.models.marketpulse.utils import portfolio as calc
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import fx_history, known_code, last_quotes, normalize_code, price_on
 
 router = APIRouter(prefix="/api/user-portfolio", tags=["portfolio"])
 
@@ -193,37 +188,6 @@ def delete_portfolio(portfolio_id: str, db: Session = Depends(get_db), user: Use
     return MpResponse(results=[], provider=PROVIDER, extra={"deleted": portfolio_id})
 
 
-# ── 계산 ────────────────────────────────────────────────────
-@router.get("/portfolios/{portfolio_id}/holdings")
-def holdings(portfolio_id: str, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
-             user: User = Depends(get_current_user)) -> MpResponse:
-    rows, summary = _valued(data, _portfolio(db, user.user_id, portfolio_id))
-    return MpResponse(results=sorted(rows, key=lambda r: -(r.get("weight") or 0)), provider=PROVIDER, extra={"summary": summary})
-
-
-@router.get("/portfolios/{portfolio_id}/summary")
-def summary(portfolio_id: str, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
-            user: User = Depends(get_current_user)) -> MpResponse:
-    _, s = _valued(data, _portfolio(db, user.user_id, portfolio_id))
-    return MpResponse(results=s, provider=PROVIDER)
-
-
-@router.get("/portfolios/{portfolio_id}/allocation")
-def allocation(portfolio_id: str, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
-               user: User = Depends(get_current_user)) -> MpResponse:
-    rows, _ = _valued(data, _portfolio(db, user.user_id, portfolio_id))
-    return MpResponse(results=calc.allocation(rows), provider=PROVIDER)
-
-
-@router.get("/portfolios/{portfolio_id}/performance")
-def performance(portfolio_id: str, period: str = Query("3M"), benchmark: Optional[str] = Query(None, max_length=20),
-                db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
-                user: User = Depends(get_current_user)) -> MpResponse:
-    p = _portfolio(db, user.user_id, portfolio_id)
-    series, extra = calc.performance_report(data, _tx_dicts(p), p.currency or "KRW", period, benchmark)
-    return MpResponse(results=series, provider=PROVIDER, extra=extra)
-
-
 @router.post("/portfolios/{portfolio_id}/refresh-prices")
 def refresh_prices(portfolio_id: str, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
                    user: User = Depends(get_current_user)) -> MpResponse:
@@ -235,16 +199,6 @@ def refresh_prices(portfolio_id: str, db: Session = Depends(get_db), data: Optio
 
 
 # ── 거래 ────────────────────────────────────────────────────
-@router.get("/portfolios/{portfolio_id}/transactions")
-def list_transactions(portfolio_id: str, db: Session = Depends(get_db), data: Optional[Session] = Depends(get_data_db),
-                      user: User = Depends(get_current_user)) -> MpResponse:
-    p = _portfolio(db, user.user_id, portfolio_id)
-    txs = sorted(p.transactions, key=lambda t: (t.transaction_date, t.created_at or datetime.min), reverse=True)
-    names = last_quotes(data, {t.ticker_cd for t in txs})
-    return MpResponse(results=[{**t.to_dict(), "name": names.get(t.ticker_cd, {}).get("name"),
-                                "currency": names.get(t.ticker_cd, {}).get("currency")} for t in txs], provider=PROVIDER)
-
-
 def _fill(t: Transaction, body: TransactionRequest, code: str) -> None:
     t.ticker_cd = code
     t.transaction_type = body.transaction_type

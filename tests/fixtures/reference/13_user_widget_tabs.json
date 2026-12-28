@@ -38,5 +38,7 @@
  {"widget_id": "stock-financials", "tab_seq": 3, "tab_code": "ratios", "label": "재무비율", "filter": "stmt_ratios", "empty_text": "{symbol} 재무비율을 계산할 계정이 없어요"},
  {"widget_id": "kis-technicals", "tab_seq": 0, "tab_code": "price", "label": "가격 · 이동평균", "filter": null, "empty_text": null},
  {"widget_id": "kis-technicals", "tab_seq": 1, "tab_code": "rsi", "label": "RSI", "filter": null, "empty_text": null},
- {"widget_id": "kis-technicals", "tab_seq": 2, "tab_code": "macd", "label": "MACD", "filter": null, "empty_text": null}
+ {"widget_id": "kis-technicals", "tab_seq": 2, "tab_code": "macd", "label": "MACD", "filter": null, "empty_text": null},
+ {"widget_id": "portfolio-performance", "tab_seq": 0, "tab_code": "return", "label": "수익률", "filter": null, "empty_text": null},
+ {"widget_id": "portfolio-performance", "tab_seq": 1, "tab_code": "value", "label": "평가액", "filter": null, "empty_text": null}
 ]

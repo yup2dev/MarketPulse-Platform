@@ -17,6 +17,7 @@ export const authAPI = {
 };
 
 // ─── Portfolio API ────────────────────────────────────────────────────────────
+// 쓰기 경로. 요약 · 보유 · 비중 · 성과는 위젯이 marketpulse/Portfolio* 모델을 직접 부른다
 const UP = `${API_BASE}/user-portfolio`;
 export const portfolioAPI = {
   getAll:          ()            => apiClient.get(`${UP}/portfolios`),
@@ -24,16 +25,12 @@ export const portfolioAPI = {
   create:          (data)        => apiClient.post(`${UP}/portfolios`, data),
   update:          (id, data)    => apiClient.put(`${UP}/portfolios/${id}`, data),
   delete:          (id)          => apiClient.del(`${UP}/portfolios/${id}`),
-  getHoldings:     (id)          => apiClient.get(`${UP}/portfolios/${id}/holdings`),
-  getTransactions: (id)          => apiClient.get(`${UP}/portfolios/${id}/transactions`),
+  getTransactions: (id)          => apiClient.get(`${API_BASE}/data/marketpulse/PortfolioTransactions?portfolio=${encodeURIComponent(id)}`),
   addTransaction:  (id, data)    => apiClient.post(`${UP}/portfolios/${id}/transactions`, data),
   updateTransaction: (pId, tId, data) =>
     apiClient.put(`${UP}/portfolios/${pId}/transactions/${tId}`, data),
   deleteTransaction: (pId, tId)  =>
     apiClient.del(`${UP}/portfolios/${pId}/transactions/${tId}`),
-  getSummary:      (id)          => apiClient.get(`${UP}/portfolios/${id}/summary`),
-  getPerformance:  (id, p = '1M')=> apiClient.get(`${UP}/portfolios/${id}/performance?period=${p}`),
-  getAllocation:   (id)          => apiClient.get(`${UP}/portfolios/${id}/allocation`),
   refreshPrices:   (id)          => apiClient.post(`${UP}/portfolios/${id}/refresh-prices`),
   getPriceAtDate:  (ticker, date)=>
     apiClient.get(`${UP}/price-at-date?ticker=${encodeURIComponent(ticker)}&date=${date}`),

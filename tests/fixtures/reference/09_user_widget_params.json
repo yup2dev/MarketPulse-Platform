@@ -40,5 +40,7 @@
  {"widget_id": "stock-financials", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "annual", "var_name": null, "label": "주기"},
  {"widget_id": "kis-risk", "param_seq": 0, "param_name": "benchmark", "bind_type": "INPUT", "param_value": "kospi", "var_name": null, "label": "벤치마크"},
  {"widget_id": "kis-risk", "param_seq": 1, "param_name": "period", "bind_type": "INPUT", "param_value": "1y", "var_name": null, "label": "기간"},
- {"widget_id": "kis-technicals", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "1y", "var_name": null, "label": "기간"}
+ {"widget_id": "kis-technicals", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "1y", "var_name": null, "label": "기간"},
+ {"widget_id": "portfolio-allocation", "param_seq": 0, "param_name": "by", "bind_type": "INPUT", "param_value": "sector", "var_name": null, "label": "나누는 기준"},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "param_name": "period", "bind_type": "INPUT", "param_value": "3M", "var_name": null, "label": "기간"}
 ]

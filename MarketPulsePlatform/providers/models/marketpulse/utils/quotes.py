@@ -1,8 +1,8 @@
-"""시세 · 종목 이름 — 관심종목 · 포트폴리오 · 알림이 같이 쓴다.
+"""시세 · 종목 이름 — 포트폴리오 모델과 앱의 관심종목 · 포트폴리오 · 알림 경로가 같이 쓴다.
 
 가격은 배치가 적재한 일별 시세(mbs_in_stk_stbd)의 종목별 마지막 행이다 (실시간이 아니다 — 마지막 적재일 종가 · 등락률).
 이름 · 통화는 종목 마스터(mbs_in_stbd_mst), 시세 행에 있으면 그것.
-세션은 데이터 DB(deps.get_data_db — DATABASE_URL)다. 없으면(None) 시세 · 이름 없이 돌려준다.
+세션은 데이터 DB(DATABASE_URL)다. 없으면(None) 시세 · 이름 없이 돌려준다.
 """
 from datetime import date
 from typing import Any, Iterable, Optional
@@ -10,7 +10,7 @@ from typing import Any, Iterable, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from MarketPulsePlatform.providers.models.db.utils.schema import MBS_IN_FX_STBD, MBS_IN_STBD_MST, MBS_IN_STK_STBD
+from MarketPulsePlatform.providers.models.marketpulse.utils.schema import MBS_IN_FX_STBD, MBS_IN_STBD_MST, MBS_IN_STK_STBD
 
 
 def _f(v: Any) -> Optional[float]:

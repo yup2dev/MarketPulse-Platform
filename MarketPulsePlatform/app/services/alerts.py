@@ -17,7 +17,7 @@ from typing import Any, Callable, Optional
 from sqlalchemy.orm import Session
 
 from MarketPulsePlatform.app.db.orm import Alert, AlertHistory
-from MarketPulsePlatform.app.services.quotes import last_quotes
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import last_quotes
 
 log = logging.getLogger(__name__)
 

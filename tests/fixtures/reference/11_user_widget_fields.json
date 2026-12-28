@@ -153,5 +153,22 @@
  {"widget_id": "kis-risk", "field_seq": 5, "field_name": "max_drawdown", "field_role": "COLUMN", "label": "최대 낙폭", "format": "change", "width": 80, "sub_field": null, "quote_field": null},
  {"widget_id": "kis-risk", "field_seq": 6, "field_name": "period_return", "field_role": "COLUMN", "label": "기간 수익률", "format": "change", "width": 84, "sub_field": null, "quote_field": null},
  {"widget_id": "kis-risk", "field_seq": 7, "field_name": "benchmark_return", "field_role": "COLUMN", "label": "지수 수익률", "format": "change", "width": 84, "sub_field": null, "quote_field": null},
- {"widget_id": "kis-risk", "field_seq": 8, "field_name": "alpha", "field_role": "COLUMN", "label": "알파(연)", "format": "change", "width": 76, "sub_field": null, "quote_field": null}
+ {"widget_id": "kis-risk", "field_seq": 8, "field_name": "alpha", "field_role": "COLUMN", "label": "알파(연)", "format": "change", "width": 76, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 0, "field_name": "symbol", "field_role": "COLUMN", "label": "종목", "format": "stock", "width": null, "sub_field": "name", "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 1, "field_name": "quantity", "field_role": "COLUMN", "label": "수량", "format": "number", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 2, "field_name": "avg_cost", "field_role": "COLUMN", "label": "평균 단가", "format": "price", "width": null, "sub_field": "currency", "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 3, "field_name": "current_price", "field_role": "COLUMN", "label": "종가", "format": "price", "width": null, "sub_field": "currency", "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 4, "field_name": "change_pct", "field_role": "COLUMN", "label": "등락률", "format": "change", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 5, "field_name": "base_value", "field_role": "COLUMN", "label": "평가액", "format": "price", "width": null, "sub_field": "base_currency", "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 6, "field_name": "unrealized_pnl_pct", "field_role": "COLUMN", "label": "손익률", "format": "change", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-holdings", "field_seq": 7, "field_name": "weight", "field_role": "COLUMN", "label": "비중", "format": "pct", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 0, "field_name": "transaction_date", "field_role": "COLUMN", "label": "날짜", "format": "date", "width": 96, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 1, "field_name": "_type", "field_role": "COLUMN", "label": "구분", "format": "badge", "width": 64, "sub_field": "_tone", "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 2, "field_name": "symbol", "field_role": "COLUMN", "label": "코드", "format": "muted", "width": 76, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 3, "field_name": "name", "field_role": "COLUMN", "label": "종목", "format": "text", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 4, "field_name": "quantity", "field_role": "COLUMN", "label": "수량", "format": "number", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 5, "field_name": "price", "field_role": "COLUMN", "label": "가격", "format": "price", "width": null, "sub_field": "currency", "quote_field": null},
+ {"widget_id": "portfolio-transactions", "field_seq": 6, "field_name": "commission", "field_role": "COLUMN", "label": "수수료", "format": "number", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-allocation", "field_seq": 0, "field_name": "label", "field_role": "LABEL", "label": null, "format": "text", "width": null, "sub_field": null, "quote_field": null},
+ {"widget_id": "portfolio-allocation", "field_seq": 1, "field_name": "weight", "field_role": "VALUE", "label": null, "format": "text", "width": null, "sub_field": null, "quote_field": null}
 ]

@@ -8,15 +8,17 @@
     MBS_BATCH_TABLE               적재 테이블의 최신 기준일 · 행 수 — 반영(sync) 끝에 서버가 센다 (화면이 열 때마다 세지 않게)
     UserQuantStrategy(+Factor)    사용자 전략 (user_id NULL = 기본 제공)
     UserQuantPortfolio(+Item)     사용자 종목 묶음
+    UserPortfolio(+Transaction)   내 포트폴리오 · 거래 기록 (읽기만 — 쓰기는 /api/user-portfolio)
+    MBS_IN_STBD_MST · MBS_IN_STK_STBD · MBS_IN_FX_STBD   종목 마스터 · 일별 시세 · 일별 환율 (db provider 와 같은 테이블)
 
-user_quant_* · quant_factor_catalog 는 app/db/orm 에도 같은 테이블이 선언돼 있다 — provider 는 app 을 import 할 수 없어서(층 규칙) 따로 둔다.
+user_quant_* · portfolios · transactions · quant_factor_catalog 는 app/db/orm 에도 같은 테이블이 선언돼 있다 — provider 는 app 을 import 할 수 없어서(층 규칙) 따로 둔다.
 여기서는 읽고 쓰는 칸만 선언한다 (users 외래키는 걸지 않는다 — 이 메타데이터에 users 가 없다).
 운영은 데이터와 사용자 테이블이 한 파일이라 DbFetcher 의 세션 하나로 둘 다 읽는다.
 """
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DECIMAL, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import DECIMAL, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -126,6 +128,78 @@ class UserQuantPortfolioItem(Base):
     stk_cd = Column(String(20), primary_key=True)
     seq = Column(Integer, nullable=False, default=0)
     weight = Column(Float)
+
+
+class UserPortfolio(Base):
+    """내 포트폴리오 — 여기서 읽는 칸만."""
+
+    __tablename__ = 'portfolios'
+
+    portfolio_id = Column(String(50), primary_key=True)
+    user_id = Column(String(50), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    currency = Column(String(10), default='USD')
+    is_default = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    transactions = relationship('UserTransaction', lazy='selectin')
+
+
+class UserTransaction(Base):
+    """거래 기록 — BUY · SELL · DIVIDEND."""
+
+    __tablename__ = 'transactions'
+
+    transaction_id = Column(String(50), primary_key=True)
+    portfolio_id = Column(String(50), ForeignKey('portfolios.portfolio_id'), nullable=False, index=True)
+    ticker_cd = Column(String(20), nullable=False)
+    transaction_type = Column(String(20), nullable=False)
+    quantity = Column(DECIMAL(20, 8), nullable=False)
+    price = Column(DECIMAL(20, 4), nullable=False)
+    commission = Column(DECIMAL(20, 4), default=0)
+    tax = Column(DECIMAL(20, 4), default=0)
+    total_amount = Column(DECIMAL(20, 4))
+    transaction_date = Column(DateTime, nullable=False)
+    notes = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class MBS_IN_STBD_MST(Base):
+    """종목 마스터 — 여기서 쓰는 칸만."""
+
+    __tablename__ = 'mbs_in_stbd_mst'
+
+    ticker_cd = Column(String(20), primary_key=True)
+    ticker_nm = Column(String(200), nullable=False)
+    sector = Column(String(100))
+    exchange = Column(String(50))
+    curr = Column(String(10), default='USD')
+
+
+class MBS_IN_STK_STBD(Base):
+    """일별 시세 (종가 · 등락률) — 여기서 쓰는 칸만."""
+
+    __tablename__ = 'mbs_in_stk_stbd'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    stk_cd = Column(String(20), nullable=False)
+    stk_nm = Column(String(100))
+    sector = Column(String(100))
+    curr = Column(String(10), default='USD')
+    close_price = Column(DECIMAL(20, 4))
+    change_rate = Column(DECIMAL(10, 4))
+    base_ymd = Column(Date, nullable=False)
+
+
+class MBS_IN_FX_STBD(Base):
+    """일별 환율 — rate = 앞 통화 1단위당 뒤 통화 ('USDKRW')."""
+
+    __tablename__ = 'mbs_in_fx_stbd'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    fx_cd = Column(String(20), nullable=False)
+    rate = Column(DECIMAL(20, 6), nullable=False)
+    base_ymd = Column(Date, nullable=False)
 
 
 class MBS_IN_QUANT_SNAPSHOT(Base):

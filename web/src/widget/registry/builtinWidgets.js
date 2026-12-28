@@ -501,6 +501,34 @@ export const TRANSFORMS = {
       };
     },
   },
+
+  // ── 내 포트폴리오 (marketpulse/Portfolio*) ──
+  // 요약 한 줄 — 금액은 포트폴리오 통화
+  portfolio_kpis: {
+    apply: (rows) => rows.slice(0, 1).flatMap((s) => {
+      const money = (v) => (v == null ? null : `${v < 0 ? '−' : ''}${s.currency === 'USD' ? '$' : '₩'}${fmtCompact(Math.abs(v), 2)}`);
+      const missing = s.missing_fx?.length ? `${s.missing_fx.join(' · ')} 환율이 없어 빠짐` : null;
+      return [
+        { id: 'who', lead: true, label: s.name, value: [`${s.holdings}종목`, s.currency, s.price_date && `${s.price_date} 종가`].filter(Boolean).join(' · ') },
+        { id: 'value', label: '평가액', value: money(s.total_value), sub: missing },
+        { id: 'cost', label: '투자 원금', value: money(s.total_cost) },
+        { id: 'pnl', label: '평가 손익', value: money(s.unrealized_pnl), tone: s.unrealized_pnl, sub: fmtPct(s.unrealized_pnl_pct) },
+        { id: 'realized', label: '실현 손익', value: money(s.realized_pnl), tone: s.realized_pnl, sub: '배당 포함' },
+        { id: 'day', label: '하루 변동', value: money(s.day_change), tone: s.day_change, sub: fmtPct(s.day_change_pct) },
+      ];
+    }),
+  },
+  // 성과 — 오래된 날부터 (게이트웨이는 최신이 위). 출처 옆 설명 = 벤치마크 · 변동성. 점 하나로는 선이 안 된다
+  portfolio_perf: {
+    apply: (rows, { response }) => {
+      const { benchmark_name: bench, stats } = resultsMeta(response);
+      const vol = stats?.volatility_pct;
+      return {
+        rows: rows.length > 1 ? [...rows].sort((a, b) => String(a.date).localeCompare(String(b.date))) : [],
+        meta: { bench: bench ? `벤치마크 ${bench}` : '', vol: vol != null ? ` · 변동성(연) ${vol.toFixed(1)}%` : '' },
+      };
+    },
+  },
 };
 
 /** 퀀트 응답의 extra.results_metadata → 출처 옆 설명에 쓸 값 */

@@ -2,8 +2,6 @@
  * 내 자산 화면(관심종목 · 포트폴리오 · 알림 · 스크리너)이 같이 쓰는 작은 부품.
  * 서버 응답은 MpResponse ({ results, extra }) 다 — results 가 객체 하나일 수도 있다.
  */
-import { toneOf } from '../../../common';
-
 export { BTN_DANGER, BTN_GHOST, BTN_PRIMARY, FIELD, LBL, ListItem, PANEL, Seg } from '../quant/quantShared';
 
 /** results → 행 목록 */
@@ -13,22 +11,8 @@ export const rowsOf = (res) => {
   return r ? [r] : [];
 };
 
-/** results → 객체 하나 */
-export const oneOf = (res) => (Array.isArray(res?.results) ? res.results[0] : res?.results) || null;
-
 /** 알림 · 관심종목이 바뀌었음을 머리줄(종 · 별)에 알린다 */
 export const emitUserData = (kind) => window.dispatchEvent(new CustomEvent('mp:user-data', { detail: { kind } }));
-
-/** 큰 숫자 한 칸 — 이름 · 값 · 아래 작은 줄 */
-export function Kpi({ label, value, sub, tone }) {
-  return (
-    <div className="flex flex-col gap-0.5 min-w-[120px] px-3 py-2.5 rounded-md bg-[var(--mp-raised)] border border-[var(--mp-tag)]">
-      <span className="text-[11px] text-[var(--mp-muted)]">{label}</span>
-      <span className="text-[15px] font-bold tabular-nums" style={tone != null ? { color: toneOf(tone) } : undefined}>{value}</span>
-      {sub != null && <span className="text-[11px] tabular-nums" style={tone != null ? { color: toneOf(tone) } : { color: 'var(--mp-muted)' }}>{sub}</span>}
-    </div>
-  );
-}
 
 /** 빈 상태 */
 export function Empty({ children }) {

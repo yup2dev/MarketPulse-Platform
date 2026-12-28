@@ -125,5 +125,7 @@
  {"code_group": "TAB_FILTER", "code": "stmt_income", "name": "재무제표 표에서 손익계산서만", "attr": null, "sort_seq": 60, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "stmt_balance", "name": "재무제표 표에서 재무상태표만", "attr": null, "sort_seq": 70, "use_yn": "Y"},
  {"code_group": "TAB_FILTER", "code": "stmt_cash_flow", "name": "재무제표 표에서 현금흐름표만", "attr": null, "sort_seq": 80, "use_yn": "Y"},
- {"code_group": "TAB_FILTER", "code": "stmt_ratios", "name": "재무제표 표에서 재무비율만", "attr": null, "sort_seq": 90, "use_yn": "Y"}
+ {"code_group": "TAB_FILTER", "code": "stmt_ratios", "name": "재무제표 표에서 재무비율만", "attr": null, "sort_seq": 90, "use_yn": "Y"},
+ {"code_group": "TRANSFORM", "code": "portfolio_kpis", "name": "포트폴리오 요약 — 평가액 · 손익 한 줄", "attr": null, "sort_seq": 370, "use_yn": "Y"},
+ {"code_group": "TRANSFORM", "code": "portfolio_perf", "name": "포트폴리오 성과 — 오래된 날부터 + 벤치마크 · 변동성 설명", "attr": null, "sort_seq": 380, "use_yn": "Y"}
 ]

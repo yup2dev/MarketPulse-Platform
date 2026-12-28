@@ -1,4 +1,5 @@
-"""포트폴리오 계산 — 거래 내역 → 보유 · 손익 · 요약 · 비중 · 가치 추이. 순수 계산 (DB 는 부르는 쪽이 읽어 넘긴다).
+"""포트폴리오 계산 — 거래 내역 → 보유 · 손익 · 요약 · 비중 · 가치 추이. 순수 계산 (DB 는 부르는 쪽이 읽어 넘긴다)
+— 맨 아래 '조회'만 DB 를 읽는다 (Portfolio* 모델의 extract).
 
 보유 (holdings_from)   이동평균 단가. BUY 는 (수량 × 가격 + 수수료 + 세금) 만큼 원가가 늘고,
                        SELL 은 평균 단가만큼 원가를 덜어 내고 (가격 − 평균 단가) × 수량 − 비용을 실현 손익으로 쌓는다.
@@ -9,7 +10,7 @@
 추이 (performance)     기간 안 거래일마다 Σ 그날 보유 수량 × 그날 종가(없으면 앞 값) × 그날 환율 — 투입 원가와 함께.
                        twr_pct 는 시간가중수익률(누적 %) — 사고판 돈(현금 흐름)을 빼고 잰 수익률이라 추가 매수가 수익처럼 보이지 않는다.
                        하루 수익률 = (오늘 가치 − 그날 흐름) / 어제 가치 − 1. 흐름: BUY +(금액 + 비용), SELL −(금액 − 비용), DIVIDEND −(금액 − 비용).
-보고서 (performance_report)  위 셋을 묶는다 — 데이터 DB 를 읽는 유일한 함수 (API · Copilot 이 같이 쓴다).
+보고서 (performance_report)  위 셋을 묶는다 — 시세 · 환율 이력을 읽는다 (PortfolioPerformance · Copilot 이 같이 쓴다).
 위험 (risk_stats)      twr 기준 누적 수익률 · 연환산 변동성(일간 표준편차 × √252) · 최대 낙폭, 벤치마크(종목 종가) 같은 기간 수익률 · 초과 수익.
 """
 import math
@@ -17,7 +18,9 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Optional
 
-from MarketPulsePlatform.app.services.quotes import close_history, fx_history, fx_rate, last_quotes, normalize_code
+from MarketPulsePlatform.core.common.errors import NotFoundError
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import close_history, fx_history, fx_rate, last_quotes, normalize_code
+from MarketPulsePlatform.providers.models.marketpulse.utils.schema import UserPortfolio
 
 PERIODS = {"1M": 30, "3M": 91, "6M": 182, "1Y": 365, "3Y": 3 * 365}
 #: 벤치마크를 고르지 않았을 때 — 포트폴리오 통화별 (일별 적재 종목 중 지수 ETF)
@@ -140,13 +143,13 @@ def allocation(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
 
 def performance(transactions: list[dict[str, Any]], closes: dict[str, list[tuple[date, float]]], currencies: dict[str, Optional[str]],
                 rates: dict[str, list], currency: str, start: date) -> list[dict[str, Any]]:
-    """거래일마다 {date, value, cost, pnl, pnl_pct} — start 이후. 값은 포트폴리오 통화."""
+    """거래일마다 {date, value, cost, pnl, pnl_pct, twr_pct, drawdown_pct} — start 이후. 값은 포트폴리오 통화."""
     txs = sorted(transactions, key=lambda t: _day(t["transaction_date"]))
     days = sorted({d for series in closes.values() for d, _ in series if d >= start})
     last: dict[str, float] = {}
     pointer = {code: 0 for code in closes}
     out = []
-    prev_value, growth, seen = 0.0, 1.0, 0
+    prev_value, growth, peak, seen = 0.0, 1.0, 1.0, 0
     for day in days:
         upto = [t for t in txs if _day(t["transaction_date"]) <= day]
         if not upto:
@@ -173,8 +176,10 @@ def performance(transactions: list[dict[str, Any]], closes: dict[str, list[tuple
         if prev_value > EPS:
             growth *= (value - flow) / prev_value
         prev_value = value
+        peak = max(peak, growth)
         out.append({"date": day.isoformat(), "value": round(value, 2), "cost": round(cost, 2), "pnl": round(value - cost, 2),
-                    "pnl_pct": round((value - cost) / cost * 100, 4) if cost else None, "twr_pct": round((growth - 1) * 100, 4)})
+                    "pnl_pct": round((value - cost) / cost * 100, 4) if cost else None, "twr_pct": round((growth - 1) * 100, 4),
+                    "drawdown_pct": round((growth / peak - 1) * 100, 4) if peak > EPS else None})
     return out
 
 
@@ -253,3 +258,75 @@ def performance_report(data: Any, transactions: list[dict[str, Any]], currency: 
     if bench and series:
         series = with_benchmark(series, close_history(data, {bench}, start - timedelta(days=10)).get(bench, []))
     return series, {"period": (period or "").upper(), "start": start.isoformat(), "benchmark": bench, "stats": risk_stats(series)}
+
+
+# ── 조회 (Portfolio* 모델의 extract) ─────────────────────────
+#: 거래 종류 → (표시 이름, 꼬리표 색)
+TX_LABELS = {"BUY": ("매수", "up"), "SELL": ("매도", "down"), "DIVIDEND": ("배당", "accent")}
+
+
+def user_portfolio(db: Any, user_id: str, portfolio_id: Optional[str]) -> Optional[UserPortfolio]:
+    """내 포트폴리오 하나 — id 를 비우면 기본(없으면 첫) 포트폴리오, 하나도 없으면 None. 남의 것 · 없는 id 는 404."""
+    mine = db.query(UserPortfolio).filter(UserPortfolio.user_id == user_id)
+    if not portfolio_id:
+        return mine.order_by(UserPortfolio.is_default.desc(), UserPortfolio.created_at).first()
+    p = mine.filter(UserPortfolio.portfolio_id == portfolio_id).first()
+    if p is None:
+        raise NotFoundError("포트폴리오를 찾을 수 없습니다")
+    return p
+
+
+def portfolio_valued(db: Any, p: UserPortfolio) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """(보유 행 — 비중 큰 순, 요약). 보유 행에 포트폴리오 통화로 바꾼 평가액(base_value · base_currency)을 붙인다."""
+    currency = p.currency or "KRW"
+    book, realized = holdings_from(tx_dicts(p.transactions))
+    rows, summary = valued(book, realized, last_quotes(db, set(book) | set(realized)), fx_history(db), currency)
+    for r in rows:
+        value = r["market_value"] if r["market_value"] is not None else r["total_cost"]
+        r["base_value"] = round(value * r["fx_rate"], 2) if r["fx_rate"] is not None else None
+        r["base_currency"] = currency
+    return sorted(rows, key=lambda r: -(r["weight"] or 0)), summary
+
+
+def portfolio_summary(db: Any, user_id: str, portfolio_id: Optional[str]) -> list[dict[str, Any]]:
+    p = user_portfolio(db, user_id, portfolio_id)
+    return [{"portfolio_id": p.portfolio_id, "name": p.name, **portfolio_valued(db, p)[1]}] if p else []
+
+
+def portfolio_holdings(db: Any, user_id: str, portfolio_id: Optional[str]) -> list[dict[str, Any]]:
+    p = user_portfolio(db, user_id, portfolio_id)
+    return portfolio_valued(db, p)[0] if p else []
+
+
+def portfolio_allocation(db: Any, user_id: str, portfolio_id: Optional[str], by: str) -> list[dict[str, Any]]:
+    p = user_portfolio(db, user_id, portfolio_id)
+    return allocation(portfolio_valued(db, p)[0])[f"by_{by}"] if p else []
+
+
+def portfolio_performance(db: Any, user_id: str, portfolio_id: Optional[str], period: str,
+                          benchmark: Optional[str]) -> dict[str, Any]:
+    """{"rows": 추이, "metadata": {period, start, benchmark, benchmark_name, stats}}."""
+    p = user_portfolio(db, user_id, portfolio_id)
+    if p is None:
+        return {"rows": [], "metadata": {}}
+    rows, extra = performance_report(db, tx_dicts(p.transactions), p.currency or "KRW", period, benchmark)
+    code = extra["benchmark"]
+    return {"rows": rows, "metadata": {**extra, "benchmark_name": (last_quotes(db, {code})[code]["name"] or code) if code else None}}
+
+
+def portfolio_transactions(db: Any, user_id: str, portfolio_id: Optional[str]) -> list[dict[str, Any]]:
+    """거래 — 최근 순. _type · _tone 은 화면의 꼬리표."""
+    p = user_portfolio(db, user_id, portfolio_id)
+    if p is None:
+        return []
+    txs = sorted(p.transactions, key=lambda t: (t.transaction_date, t.created_at or datetime.min), reverse=True)
+    info = last_quotes(db, {t.ticker_cd for t in txs})
+    out = []
+    for t in txs:
+        label, tone = TX_LABELS.get(t.transaction_type, (t.transaction_type, None))
+        num = {k: float(getattr(t, k) or 0) for k in ("quantity", "price", "commission", "tax", "total_amount")}
+        out.append({"transaction_id": t.transaction_id, "portfolio_id": p.portfolio_id, "symbol": t.ticker_cd,
+                    "name": info[t.ticker_cd]["name"] or t.ticker_cd, "currency": info[t.ticker_cd]["currency"],
+                    "transaction_type": t.transaction_type, "transaction_date": _day(t.transaction_date), **num,
+                    "notes": t.notes, "_type": label, "_tone": tone})
+    return out

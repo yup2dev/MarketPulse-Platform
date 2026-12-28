@@ -40,26 +40,10 @@ export const SCREENS = {
   },
   // 머리줄 왼쪽에 전략 드롭다운 (widget/widgets/backtest/StrategyPicker)
   '/backtest': { needsStrategy: true },
-  // 내 자산 — 보유 탭은 퀀트 화면처럼 머리줄(PortfolioBar)에서 포트폴리오를 고르고 나뉜 위젯이 같이 따른다
+  // 내 자산 — 보유 탭은 머리줄(PortfolioBar)에서 포트폴리오를 고르고, 위젯 · 배치는 DB 정의(portfolio-*)다
   '/portfolio': {
     needsPortfolioBar: true,
     tabs: {
-      holdings: {
-        defaultWidgets: [
-          { id: 'portfolio-summary-1', type: 'portfolio-summary', x: 0, y: 0, w: 12, h: 2 },
-          { id: 'portfolio-holdings-1', type: 'portfolio-holdings', x: 0, y: 2, w: 8, h: 7 },
-          { id: 'portfolio-allocation-1', type: 'portfolio-allocation', x: 8, y: 2, w: 4, h: 7 },
-          { id: 'portfolio-performance-1', type: 'portfolio-performance', x: 0, y: 9, w: 6, h: 8 },
-          { id: 'portfolio-transactions-1', type: 'portfolio-transactions', x: 6, y: 9, w: 6, h: 8 },
-        ],
-        widgets: [
-          { id: 'portfolio-summary', name: 'Portfolio Summary', description: 'Value, cost, unrealized and realized P&L, day change' },
-          { id: 'portfolio-holdings', name: 'Holdings', description: 'Quantity, average cost, last close, P&L and weight per stock' },
-          { id: 'portfolio-performance', name: 'Performance', description: 'Value vs cost, or time-weighted return vs benchmark, with risk stats' },
-          { id: 'portfolio-allocation', name: 'Allocation', description: 'Sector and holding weights' },
-          { id: 'portfolio-transactions', name: 'Transactions', description: 'Add buys, sells and dividends; holdings are computed from these' },
-        ],
-      },
       watchlist: {
         defaultWidgets: [{ id: 'my-watchlist-1', type: 'my-watchlist', x: 0, y: 0, w: 12, h: 12 },
           { id: 'my-notes-1', type: 'my-notes', x: 0, y: 12, w: 12, h: 10 }],

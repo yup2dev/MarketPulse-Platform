@@ -12,7 +12,7 @@
   DELETE /{watchlist_id}/items/{ticker}
   PUT    /{watchlist_id}/items/reorder  {ticker_orders: [{ticker_cd, sort_order}]}
 
-종목 코드는 대문자 · 국내는 6자리로 맞춘다 (005930.KS → 005930). 시세는 app/services/quotes.
+종목 코드는 대문자 · 국내는 6자리로 맞춘다 (005930.KS → 005930). 시세는 marketpulse provider 의 utils/quotes.
 """
 import uuid
 from datetime import datetime
@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from MarketPulsePlatform.app.auth import ConflictError
 from MarketPulsePlatform.app.db.orm import User, Watchlist, WatchlistItem
 from MarketPulsePlatform.app.deps import get_current_user, get_data_db, get_db
-from MarketPulsePlatform.app.services.quotes import known_code, last_quotes, normalize_code
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import known_code, last_quotes, normalize_code
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
 
 router = APIRouter(prefix="/api/watchlist", tags=["watchlist"])

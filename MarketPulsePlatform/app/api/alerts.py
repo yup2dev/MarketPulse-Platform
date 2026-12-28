@@ -22,7 +22,7 @@ from MarketPulsePlatform.app.db.orm import Alert, AlertHistory, User
 from MarketPulsePlatform.app.deps import get_app_sessions, get_current_user, get_data_db, get_db
 from MarketPulsePlatform.app.services import alerts as checker
 from MarketPulsePlatform.app.services import batch_health, telegram
-from MarketPulsePlatform.app.services.quotes import known_code, last_quotes, normalize_code
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import known_code, last_quotes, normalize_code
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])

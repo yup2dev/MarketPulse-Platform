@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from MarketPulsePlatform.app.db.orm import User, UserNote
 from MarketPulsePlatform.app.deps import get_current_user, get_db
-from MarketPulsePlatform.app.services.quotes import normalize_code
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import normalize_code
 from MarketPulsePlatform.core.common import MpError, MpResponse, NotFoundError
 
 router = APIRouter(prefix="/api/notes", tags=["notes"])

@@ -28,9 +28,9 @@ import anthropic
 
 from MarketPulsePlatform.app.db.orm import Alert, AlertHistory, Portfolio, UserWidget, Watchlist
 from MarketPulsePlatform.app.deps import credential_store, get_app_sessions, get_data_sessions, get_registry
-from MarketPulsePlatform.app.services import portfolio as calc
 from MarketPulsePlatform.app.services.model_schema import model_schema
-from MarketPulsePlatform.app.services.quotes import fx_history, last_quotes
+from MarketPulsePlatform.providers.models.marketpulse.utils import portfolio as calc
+from MarketPulsePlatform.providers.models.marketpulse.utils.quotes import fx_history, last_quotes
 from MarketPulsePlatform.app.settings import Settings
 from MarketPulsePlatform.core.common import MpError, RateLimitError
 from MarketPulsePlatform.core.query import CommandContext

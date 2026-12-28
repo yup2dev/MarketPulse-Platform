@@ -103,19 +103,20 @@ cd web && npm test                                   # 화면 테스트 (vitest 
 |---|---|
 | `BacktestResult` · `BacktestCompare` | 적재된 월별 패널로 전략 · 포트폴리오 백테스트 (로그인) |
 | `QuantDataset` · `QuantRanking` | 퀀트 대시보드 — 적재된 산출물 · 전략 기준 합성 · 기준월 순위 (로그인) |
+| `PortfolioSummary` · `PortfolioHoldings` · `PortfolioAllocation` · `PortfolioPerformance` · `PortfolioTransactions` | 내 포트폴리오 — 거래 기록으로 계산한 요약 · 보유(평균 단가법) · 비중 · 성과 · 거래 목록 (로그인). `portfolio` 를 비우면 기본 포트폴리오 |
 | `ServerSummary` · `ServerSystem` · `ServerTraffic` · `ServerEndpoints` · `ServerRequests` | 운영 모니터링 (관리자 전용 — `Fetcher.admin_only`) |
 
-쓰기: `/api/strategies` · `/api/quant-portfolios` (전략 · 종목 묶음), `/api/backtest/items` · `/runs` (백테스트 랩 저장소).
+쓰기: `/api/user-portfolio` (포트폴리오 · 거래), `/api/strategies` · `/api/quant-portfolios` (전략 · 종목 묶음), `/api/backtest/items` · `/runs` (백테스트 랩 저장소).
 백테스트 엔진은 numpy · pandas 를 계산할 때 import 한다 (`pip install .[backtest]`).
 
 ## 내 데이터 — 관심종목 · 포트폴리오 · 알림 · 스크리너 · Copilot
 
-모두 로그인한 사용자 것이다. 시세는 데이터 DB 의 마지막 일별 종가(`app/services/quotes.py`), 원화 환산은 `USDKRW` 일별 환율.
+모두 로그인한 사용자 것이다. 시세는 데이터 DB 의 마지막 일별 종가(`marketpulse/utils/quotes.py`), 원화 환산은 `USDKRW` 일별 환율.
 
 | 경로 | 쓰임 | 화면 |
 |---|---|---|
 | `/api/watchlist` | 묶음 CRUD · 종목 넣고 빼기 · `my-tickers` · `quick-add` · `quick-remove` (머리줄 ☆) | Portfolio › Watchlist |
-| `/api/user-portfolio` | 포트폴리오 · 거래(BUY · SELL · DIVIDEND) → 보유(평균 단가법) · 요약 · 비중 · 성과 (`app/services/portfolio.py`) | Portfolio › Holdings |
+| `/api/user-portfolio` | 포트폴리오 · 거래(BUY · SELL · DIVIDEND) 넣기 · 고치기 · 지우기 — 읽기는 `marketpulse/Portfolio*` 모델 (`marketpulse/utils/portfolio.py`). 위젯은 DB 행(`portfolio-*`), 머리줄 `PortfolioBar` 가 화면 변수 `portfolio` · `pf_rev` · `portfolio_tx` 로 잇는다 | Portfolio › Holdings |
 | `/api/alerts` | 가격 · 등락률 알림 — 한 번 울리면 꺼진다. 앱이 `ALERT_CHECK_MINUTES` 마다, 사용자가 목록을 열 때 검사 (`app/services/alerts.py`) · `unread` = 머리줄 종 배지 | Portfolio › Alerts |
 | `/api/screener` | 조건 검색(`/fields` 의 범위 칸 · 시장 · 섹터 · 정렬) · 프리셋 · 저장한 조건 | Screener |
 | `/api/mcp` | MCP 서버(Streamable HTTP · 상태 없음) — 사용자 자신의 Claude 가 읽기 도구(`list_models` · `describe_model` · `get_data` · `my_watchlists` · `my_portfolios`)를 부른다 (`app/api/mcp.py`) | 머리줄 ✦ › 내 Claude 로 쓰기 |

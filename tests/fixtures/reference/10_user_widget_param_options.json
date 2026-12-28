@@ -136,5 +136,14 @@
  {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 0, "option_value": "3mo", "label": "3M", "option_params": null},
  {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 1, "option_value": "6mo", "label": "6M", "option_params": null},
  {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 2, "option_value": "1y", "label": "1Y", "option_params": null},
- {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 3, "option_value": "3y", "label": "3Y", "option_params": null}
+ {"widget_id": "kis-technicals", "param_seq": 0, "option_seq": 3, "option_value": "3y", "label": "3Y", "option_params": null},
+ {"widget_id": "portfolio-allocation", "param_seq": 0, "option_seq": 0, "option_value": "sector", "label": "섹터", "option_params": null},
+ {"widget_id": "portfolio-allocation", "param_seq": 0, "option_seq": 1, "option_value": "holding", "label": "종목", "option_params": null},
+ {"widget_id": "portfolio-allocation", "param_seq": 0, "option_seq": 2, "option_value": "currency", "label": "통화", "option_params": null},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "option_seq": 0, "option_value": "1M", "label": "1M", "option_params": null},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "option_seq": 1, "option_value": "3M", "label": "3M", "option_params": null},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "option_seq": 2, "option_value": "6M", "label": "6M", "option_params": null},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "option_seq": 3, "option_value": "1Y", "label": "1Y", "option_params": null},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "option_seq": 4, "option_value": "YTD", "label": "YTD", "option_params": null},
+ {"widget_id": "portfolio-performance", "param_seq": 0, "option_seq": 5, "option_value": "ALL", "label": "ALL", "option_params": null}
 ]

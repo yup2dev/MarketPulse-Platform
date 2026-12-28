@@ -278,6 +278,7 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   let state = null;
   if (!View) state = <StateView kind="error" message={`Unknown view: ${viewName}`} compact />;
   else if ((path && loading) || choosing) state = <StateView kind="loading" />;
+  else if (error?.code === 'empty_data') state = <StateView kind="empty" title={empty || undefined} compact />;   // 서버의 '행 없음'(404)
   else if (error) state = <StateView {...toState(error)} onRetry={() => reload()} compact />;
   else if (!rows.length) state = <StateView kind="empty" title={empty} compact />;
 
