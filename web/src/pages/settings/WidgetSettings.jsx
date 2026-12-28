@@ -2,31 +2,37 @@
  * WidgetSettings — 위젯 설정 (/settings?tab=widgets). 세 목록을 관리한다.
  *
  *   내가 만든 위젯   API → 매핑 → 위젯 순서로 만들어 화면에 내놓는다 (WidgetEditor)
+ *                    테마(여러 회사 · 통계를 합치거나 나눈 차트)는 전용 편집 화면으로 만든다 (ThemeEditor)
  *   기본 위젯        코드에 있는 기본 제공 위젯의 사용 여부·내놓을 화면 (BuiltinWidgetList)
  *   위젯 종류        위젯을 만들 때 고르는 '보여 줄 위젯' 목록 — 관리자만 (WidgetTypeAdmin)
  *
  * 내놓은 위젯은 그 화면의 위젯 메뉴에 나오고, 거기서 그리드에 추가한다.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LayoutGrid, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChartColumnStacked, LayoutGrid, Pencil, Plus, Trash2 } from 'lucide-react';
 import { notify, confirmDialog } from '../../common';
 import WidgetEditor from './WidgetEditor';
+import ThemeEditor from './ThemeEditor';
 import BuiltinWidgetList from './BuiltinWidgetList';
 import WidgetTypeAdmin from './WidgetTypeAdmin';
+import { BTN_PRIMARY, BTN_SECONDARY } from './buttons';
 import { UseToggle } from './parts';
 import { SegmentedControl } from '../../common/widget';
 import { MpGrid } from '../../widget/engine';
 import { userWidgetsAPI } from '../../common';
 import { EMPTY_DRAFT, screenLabels } from '../../widget/registry/userWidgets';
+import { isTheme } from '../../widget/registry/themes';
 import useUserWidgetStore from '../../store/userWidgetStore';
 import useAuthStore from '../../store/authStore';
 import useMenus from '../../hooks/useMenus';
 
 const SECTION_HINT = {
-  mine: 'API 를 고르고 → 응답 필드를 매핑하고 → 보여 줄 위젯을 정해 화면에 내놓습니다. 내놓은 화면의 위젯 메뉴 "My Widgets" 에서 그리드에 추가할 수 있습니다.',
+  mine: 'API 를 고르고 → 응답 필드를 매핑하고 → 보여 줄 위젯을 정해 화면에 내놓습니다. 내놓은 화면의 위젯 메뉴 "My Widgets" 에서 그리드에 추가할 수 있습니다. 여러 회사 · 통계를 합치거나 나눈 차트는 "테마 만들기" 로 만듭니다.',
   builtin: '기본 제공 위젯을 위젯 메뉴에 내놓을지, 어느 화면에 내놓을지 정합니다. 이미 그리드에 올려 둔 위젯은 바뀌지 않습니다.',
   types: '',
 };
+
+const NEW_THEME = { newTheme: true };
 
 export default function WidgetSettings() {
   const { menus } = useMenus();
@@ -38,7 +44,7 @@ export default function WidgetSettings() {
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
 
   const [meta, setMeta] = useState(null);       // { codes, variables }
-  const [editing, setEditing] = useState(null); // 편집 중인 정의 (새 위젯이면 EMPTY_DRAFT)
+  const [editing, setEditing] = useState(null); // 편집 중인 정의 (새 위젯이면 EMPTY_DRAFT, 새 테마면 NEW_THEME)
   const [section, setSection] = useState('mine');
 
   const loadMeta = useCallback(
@@ -82,6 +88,17 @@ export default function WidgetSettings() {
     }
   };
 
+  if (editing?.newTheme || isTheme(editing)) {
+    return (
+      <ThemeEditor
+        key={editing.widget_id || 'new'}
+        initial={editing.newTheme ? null : editing}
+        onDone={() => setEditing(null)}
+        onCancel={() => setEditing(null)}
+      />
+    );
+  }
+
   if (editing && meta) {
     return (
       <WidgetEditor
@@ -103,14 +120,14 @@ export default function WidgetSettings() {
           <h1 className="text-xl font-semibold text-white">위젯</h1>
         </div>
         {section === 'mine' && (
-          <button
-            type="button"
-            onClick={() => setEditing(EMPTY_DRAFT)}
-            disabled={!meta}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white disabled:opacity-40 transition-colors"
-          >
-            <Plus size={13} /> 새 위젯
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setEditing(NEW_THEME)} className={BTN_SECONDARY}>
+              <ChartColumnStacked size={13} /> 테마 만들기
+            </button>
+            <button type="button" onClick={() => setEditing(EMPTY_DRAFT)} disabled={!meta} className={BTN_PRIMARY}>
+              <Plus size={13} /> 새 위젯
+            </button>
+          </div>
         )}
       </div>
 

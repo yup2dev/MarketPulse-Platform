@@ -529,6 +529,36 @@ export const TRANSFORMS = {
       };
     },
   },
+
+  // 테마(ThemeSeries, 세로형) → 기간마다 한 행 + 계열 · 기준선 · 단위 · 설명(note)을 meta 로. 달러는 크기에 맞춰 조 · 억 단위로 줄인다
+  theme_series: {
+    apply: (rows, { response }) => {
+      const md = resultsMeta(response);
+      const byPeriod = new Map();
+      const series = new Map();
+      for (const r of rows) {
+        if (!byPeriod.has(r.period)) byPeriod.set(r.period, { period: r.period, date: r.date });
+        byPeriod.get(r.period)[r.symbol] = r.value;
+        // 추정 막대는 항상 맨 위에 쌓이게 마지막 계열로
+        if (!series.has(r.symbol)) series.set(r.symbol, { field: r.symbol, label: r.name, estimate: !!r.estimate });
+      }
+      const list = [...series.values()].sort((a, b) => a.estimate - b.estimate);
+      const sum = (row) => list.reduce((t, s) => t + (row[s.field] || 0), 0);
+      const wide = [...byPeriod.values()].sort((a, b) => a.period.localeCompare(b.period));
+      const usd = rows[0]?.unit === 'USD';
+      const [scale, unit] = !usd ? [1, rows[0]?.unit === '%' ? '%' : ''] : Math.max(...wide.map(sum)) >= 1e12 ? [1e12, '조'] : [1e8, '억'];
+      for (const row of wide) for (const s of list) if (row[s.field] != null) row[s.field] /= scale;
+      return {
+        rows: wide,
+        meta: {
+          series: list, unit,
+          digits: unit === '조' ? 2 : 1,
+          refs: (md.refs || []).map((r) => ({ ...r, y: r.y / scale })),
+          note: `${usd ? '단위 달러 · ' : ''}${md.note || ''}`,
+        },
+      };
+    },
+  },
 };
 
 /** 퀀트 응답의 extra.results_metadata → 출처 옆 설명에 쓸 값 */

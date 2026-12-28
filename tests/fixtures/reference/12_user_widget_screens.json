@@ -102,5 +102,17 @@
  {"widget_id": "portfolio-summary", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
  {"widget_id": "portfolio-holdings", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
  {"widget_id": "portfolio-allocation", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
- {"widget_id": "portfolio-performance", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null}
+ {"widget_id": "portfolio-performance", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "theme-hyperscaler-capex", "screen": "/macro", "tab": "themes", "pos_x": 0, "pos_y": 0, "pos_w": 6, "pos_h": 8},
+ {"widget_id": "theme-hyperscaler-capex", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "theme-hyperscaler-cash", "screen": "/macro", "tab": "themes", "pos_x": 6, "pos_y": 0, "pos_w": 6, "pos_h": 8},
+ {"widget_id": "theme-hyperscaler-cash", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "theme-ai-chips", "screen": "/macro", "tab": "themes", "pos_x": 0, "pos_y": 8, "pos_w": 6, "pos_h": 8},
+ {"widget_id": "theme-ai-chips", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "theme-it-investment", "screen": "/macro", "tab": "themes", "pos_x": 6, "pos_y": 8, "pos_w": 6, "pos_h": 8},
+ {"widget_id": "theme-it-investment", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "theme-interest-defense", "screen": "/macro", "tab": "themes", "pos_x": 0, "pos_y": 16, "pos_w": 6, "pos_h": 8},
+ {"widget_id": "theme-interest-defense", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null},
+ {"widget_id": "theme-federal-debt", "screen": "/macro", "tab": "themes", "pos_x": 6, "pos_y": 16, "pos_w": 6, "pos_h": 8},
+ {"widget_id": "theme-federal-debt", "screen": "*", "tab": null, "pos_x": null, "pos_y": null, "pos_w": null, "pos_h": null}
 ]

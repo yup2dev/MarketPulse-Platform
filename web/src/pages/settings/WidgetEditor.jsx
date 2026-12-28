@@ -19,7 +19,8 @@ import { apiClient, API_BASE, schemaAPI, userWidgetsAPI } from '../../common';
 import { toWidgetConfig, viewKind, ALL_SCREENS } from '../../widget/registry/userWidgets';
 import { normalizeTableRows } from '../../widget/render/autoRender';
 import useUserWidgetStore from '../../store/userWidgetStore';
-import { ScreenChips } from './parts';
+import { BTN_PRIMARY, BTN_SECONDARY } from './buttons';
+import { ScreenChips, Section } from './parts';
 import { MpGrid } from '../../widget/engine';
 
 const PREVIEW_SYMBOL = 'AAPL';
@@ -111,26 +112,6 @@ function toDefinition(draft, viewTypes) {
 }
 
 // ── 작은 부품 ────────────────────────────────────────────────────────────────
-
-function Section({ step, title, hint, children, action }) {
-  return (
-    <section className="rounded-lg border border-gray-800 p-4" style={{ backgroundColor: 'var(--color-bg-widget)' }}>
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div>
-          <h3 className="text-sm font-semibold text-white">
-            <span className="text-cyan-400 mr-1.5">{step}</span>{title}
-          </h3>
-          {hint && <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{hint}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const BTN_SECONDARY =
-  'flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-medium border border-gray-700 text-gray-300 hover:border-cyan-500 hover:text-cyan-300 disabled:opacity-40 transition-colors';
 
 /** 파라미터 값 입력칸 — 스키마가 선택지를 주면 select, 아니면 종류에 맞는 입력 */
 function ValueInput({ spec, value, onChange, placeholder }) {
@@ -327,7 +308,7 @@ export default function WidgetEditor({ initial, codes, variables, onDone, onCanc
             type="button"
             onClick={save}
             disabled={saving}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white disabled:opacity-40 transition-colors"
+            className={BTN_PRIMARY}
           >
             {saving ? <RefreshCw size={13} className="animate-spin" /> : <Save size={13} />} 저장
           </button>

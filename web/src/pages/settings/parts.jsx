@@ -1,9 +1,27 @@
 /**
- * 위젯 설정 화면의 공통 부품 — 내 위젯·기본 위젯·위젯 종류 목록이 같이 쓴다.
+ * 위젯 설정 화면의 공통 부품 — 내 위젯·기본 위젯·위젯 종류 목록과 편집 화면이 같이 쓴다.
  */
 import { screenList } from '../../widget/registry/urlWidgetMap';
 import useMenus from '../../hooks/useMenus';
 import { ALL_SCREENS } from '../../widget/registry/userWidgets';
+
+/** 편집 화면의 단계 하나 (① ② …) — 위젯 편집 · 테마 편집 */
+export function Section({ step, title, hint, children, action }) {
+  return (
+    <section className="rounded-lg border border-gray-800 p-4" style={{ backgroundColor: 'var(--color-bg-widget)' }}>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h3 className="text-sm font-semibold text-white">
+            <span className="text-cyan-400 mr-1.5">{step}</span>{title}
+          </h3>
+          {hint && <p className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{hint}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 /** 사용 여부 스위치 (use_yn) */
 export function UseToggle({ on, onChange, label, disabled }) {

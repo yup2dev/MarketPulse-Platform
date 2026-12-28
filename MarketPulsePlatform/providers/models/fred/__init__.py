@@ -7,6 +7,8 @@ from MarketPulsePlatform.providers.models.fred.indicators import (
     FredGdpRealFetcher, FredConsumerPriceIndexFetcher, FredUnemploymentFetcher, FredInterestRateFetcher, FredEmploymentFetcher, FredIndustrialProductionFetcher, FredConsumerSentimentFetcher, FredHousingStartsFetcher, FredRetailSalesFetcher, FredNonFarmPayrollsFetcher, FredFedBalanceSheetFetcher,
 )
 from MarketPulsePlatform.providers.models.fred.series import FredSeriesFetcher
+from MarketPulsePlatform.providers.models.fred.series_search import FredSeriesSearchFetcher
+from MarketPulsePlatform.providers.models.fred.themes import FredThemeSeriesFetcher
 from MarketPulsePlatform.providers.models.fred.yield_curve import FredYieldCurveFetcher
 
 fred_provider = Provider(
@@ -16,6 +18,8 @@ fred_provider = Provider(
     credentials=["api_key"],
     fetcher_dict={
         "FredSeries": FredSeriesFetcher,
+        "FredSearch": FredSeriesSearchFetcher,
+        "ThemeSeries": FredThemeSeriesFetcher,
         "YieldCurve": FredYieldCurveFetcher,
         "GdpReal": FredGdpRealFetcher,
         "ConsumerPriceIndex": FredConsumerPriceIndexFetcher,

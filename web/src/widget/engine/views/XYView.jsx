@@ -7,6 +7,7 @@
  *   x        'date'                  가로축 필드 (날짜면 오래된 것부터 놓는다)
  *   series   [{ field, label, color }] 또는 'f1:이름,f2:이름'
  *   refs     [{ y, label, color }]   가로 기준선 (점선)
+ *   series · refs · unit · digits 는 transform 이 meta 로 줘도 된다 (응답을 봐야 아는 것) — 옵션이 이긴다. 계열의 estimate: true 는 빗금 막대(추정치)
  *   marks    [{ x, label, color }]   세로 이벤트 표시 (뉴스 등)
  *   right    'rate:증감률'           오른쪽 축에 선으로 겹칠 계열 ('필드:이름' 목록) — 값이 전부 비면 그리지 않는다
  *   rightUnit '%'                    오른쪽 축 값 뒤 단위
@@ -23,17 +24,18 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}/.test(String(v ?? ''));
 // 엔진 차트는 확대를 막지만, 범용 차트는 데이터를 들여다보는 용도라 끌어서 확대 · 더블클릭 되돌리기를 둔다
 const CONFIG = { doubleClick: 'reset+autosize' };
 
-export default function XYView({ rows: input, options = {} }) {
-  const { type = 'line', x = 'date', refs, marks, unit = '', digits = 2, rightUnit = '%' } = options;
+export default function XYView({ rows: input, meta, options = {} }) {
+  const { type = 'line', x = 'date', refs = meta?.refs, marks, unit = meta?.unit ?? '', digits = meta?.digits ?? 2, rightUnit = '%' } = options;
+  const seriesSpec = options.series || meta?.series || 'value';
   const rows = useMemo(
     () => (isDate(input[0]?.[x]) ? [...input].sort((a, b) => String(a[x]).localeCompare(String(b[x]))) : input),
     [input, x],
   );
   const series = useMemo(() => {
-    const list = Array.isArray(options.series) ? options.series : parseSeries(options.series || 'value');
+    const list = Array.isArray(seriesSpec) ? seriesSpec : parseSeries(seriesSpec);
     const palette = list.length <= 3 ? SLICE_COLORS : SERIES_COLORS;
     return list.map((s, i) => ({ ...s, label: s.label ?? s.field, color: s.color || palette[i % palette.length] }));
-  }, [options.series]);
+  }, [seriesSpec]);
   // 오른쪽 축 계열 — 값(막대·선) 위에 증감률 같은 다른 단위를 선으로 겹친다
   const right = useMemo(() => {
     if (!options.right) return [];
@@ -50,7 +52,10 @@ export default function XYView({ rows: input, options = {} }) {
 
     const data = series.map((s) => {
       if (type === 'bar' || type === 'stackedBar') {
-        return { type: 'bar', name: s.label, x: xs, y: ys(s), marker: { color: s.color }, hovertemplate: hover(s) };
+        const marker = s.estimate
+          ? { color: withAlpha(c.muted, 0.18), line: { color: c.muted, width: 1 }, pattern: { shape: '/', fgcolor: c.muted, size: 5, solidity: 0.2 } }
+          : { color: s.color };
+        return { type: 'bar', name: s.label, x: xs, y: ys(s), marker, hovertemplate: hover(s) };
       }
       return {
         type: 'scatter',

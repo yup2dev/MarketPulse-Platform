@@ -54,6 +54,7 @@ providers/models/<provider>/<모델>.py            provider 모델 — 표준 + 
   | `stock_risk` (kis) | symbol · name · benchmark · start_date · end_date · observations · last_close · period_return · annual_return · annual_volatility · sharpe · beta · correlation · alpha · max_drawdown · benchmark_return | 계산은 `core/common/risk.py` |
   | `account_balance` (kis, local) | symbol · name · quantity · avg_price · last_price · market_value · profit_loss · profit_loss_rate · weight (+ metadata 계좌 요약) | kis: `orderable_quantity` · `change_percent` · `purchase_amount` |
   | `order_preview` (kis, local) | symbol · side · quantity · order_type · price · estimated_amount · status · message — 보내지 않는다 | kis: `account`(가림) · `env` · `tr_id` · `request_body` |
+  | `theme_series` (sec · fred, `ThemeSeries`) | date · period · symbol · name · value · unit · estimate (+ metadata headline · subline · note · as_of · refs) | `theme` 선택지가 다르다 — 회사 묶음은 sec `utils/themes.THEMES`, 통계 묶음은 fred `utils/themes.THEMES`. `theme=custom` 이면 직접 고른다: sec `symbols · item · measure · base_symbols · base_item · period · projection`, fred `symbols · measure · period` — 설정 › 위젯의 '테마 만들기' 가 내 위젯의 고정 파라미터로 저장한다 |
   | 산업 지표 (`industry_indicator` 상속, kosis) | date · category · value · unit · yoy · mom | kosis: `item_id` · `item_name` · `category_id` · `category_name` · `measure` · `flow` |
 - provider 를 전제한 기본값을 두지 않는다 (`curr="USD"`, `country="KR"` ✗) — 값은 provider 의 extract 가 채운다.
 - 파라미터도 같다 — 공통 파라미터만 표준에. 소스 고유 파라미터(KOSIS `prd_se` …)는 provider QueryParams 에.

@@ -29,7 +29,7 @@ services:
       DATABASE_URL: sqlite:////app/data/marketpulse.db
       APP_DATABASE_URL: sqlite:////app/data/marketpulse.db
       REDIS_URL: redis://redis:6379/${REDIS_DB:-0}
-      CACHE_PROVIDERS: ${CACHE_PROVIDERS:-fred,ecos,kosis,oecd,bls,eia}
+      CACHE_PROVIDERS: ${CACHE_PROVIDERS:-fred,ecos,kosis,oecd,bls,eia,sec}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
     ports:
       - "8000:8000"

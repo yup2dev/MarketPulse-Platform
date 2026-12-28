@@ -265,5 +265,17 @@
  {"widget_id": "portfolio-transactions", "opt_name": "sortable", "opt_value": "true"},
  {"widget_id": "portfolio-transactions", "opt_name": "minWidth", "opt_value": "560"},
  {"widget_id": "portfolio-transactions", "opt_name": "rowHeight", "opt_value": "36"},
- {"widget_id": "portfolio-transactions", "opt_name": "pageSize", "opt_value": "50"}
+ {"widget_id": "portfolio-transactions", "opt_name": "pageSize", "opt_value": "50"},
+ {"widget_id": "theme-hyperscaler-capex", "opt_name": "x", "opt_value": "period"},
+ {"widget_id": "theme-hyperscaler-capex", "opt_name": "digits", "opt_value": "2"},
+ {"widget_id": "theme-hyperscaler-cash", "opt_name": "x", "opt_value": "date"},
+ {"widget_id": "theme-hyperscaler-cash", "opt_name": "digits", "opt_value": "1"},
+ {"widget_id": "theme-ai-chips", "opt_name": "x", "opt_value": "period"},
+ {"widget_id": "theme-ai-chips", "opt_name": "digits", "opt_value": "0"},
+ {"widget_id": "theme-it-investment", "opt_name": "x", "opt_value": "date"},
+ {"widget_id": "theme-it-investment", "opt_name": "digits", "opt_value": "2"},
+ {"widget_id": "theme-interest-defense", "opt_name": "x", "opt_value": "date"},
+ {"widget_id": "theme-interest-defense", "opt_name": "digits", "opt_value": "2"},
+ {"widget_id": "theme-federal-debt", "opt_name": "x", "opt_value": "date"},
+ {"widget_id": "theme-federal-debt", "opt_name": "digits", "opt_value": "1"}
 ]

@@ -82,7 +82,7 @@ DB `user_screen_groups` (기본 행: `backend/builtin_screen_groups.json`).
 | `api.dataPath` | 응답에서 행이 있는 곳. 기본 `'results'`, `'a.b'`, `''`(응답 그대로) |
 | `api.refresh` | 자동 갱신 간격(ms) |
 | `api.prepare` | `(rows) => rows` — 시세를 붙이기 전에 행의 모양을 바꾼다 (예: 섹터 → 종목 행) |
-| `api.transform` | `(rows, ctx) => rows` 또는 `{ rows, meta }` |
+| `api.transform` | `(rows, ctx) => rows` 또는 `{ rows, meta }` — `meta.note` 를 주면 뷰 아래에 설명 한 줄로 보인다 (계산 방법 · 추정 표시) |
 | `api.extra` | 보조 요청 `{ 이름: 경로 }` → `ctx.extra.이름` |
 | `provider` | 데이터 소스의 처음 값 (endpoint 에 `{provider}` 가 있을 때) |
 | `krProvider` | 국내 종목(6자리 코드 · `.KS` · `.KQ`)일 때의 처음 값 — 있으면 고른 소스도 국내 · 해외를 따로 기억한다 (재무제표: 해외 `sec` · 국내 `dart`). DB 옵션 `krProvider` |

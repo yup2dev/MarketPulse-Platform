@@ -45,3 +45,23 @@ describe('portfolio transforms', () => {
     expect(TRANSFORMS.portfolio_perf.apply([{ date: '2026-12-24' }], { response }).rows).toEqual([]);
   });
 });
+
+describe('theme series', () => {
+  const metadata = { note: '자체 계산', refs: [{ y: 1e12, label: '1조 달러' }] };
+  const row = (period, symbol, value, more) => ({ date: `${period}-01-01`, period, symbol, name: symbol, value, unit: 'USD', ...more });
+
+  it('long rows become one row per period, estimates stacked last, dollars scaled', () => {
+    const { rows, meta } = TRANSFORMS.theme_series.apply([
+      row('2027', 'EST', 1.1e12, { estimate: true }), row('2026', 'AMZN', 4e11), row('2026', 'MSFT', 2e11), row('2026', 'EST', 2e11, { estimate: true }),
+    ], { response: { extra: { metadata } } });
+    expect(rows.map((r) => r.period)).toEqual(['2026', '2027']);
+    expect(rows[0]).toMatchObject({ AMZN: 0.4, MSFT: 0.2, EST: 0.2 });
+    expect(meta.series.map((s) => [s.field, s.estimate])).toEqual([['AMZN', false], ['MSFT', false], ['EST', true]]);
+    expect(meta).toMatchObject({ unit: '조', refs: [{ y: 1, label: '1조 달러' }], note: '단위 달러 · 자체 계산' });
+  });
+
+  it('percent stays as is', () => {
+    const { rows, meta } = TRANSFORMS.theme_series.apply([{ ...row('2026Q3', 'TOTAL', 116), unit: '%' }], { response: {} });
+    expect([rows[0].TOTAL, meta.unit, meta.note]).toEqual([116, '%', '']);
+  });
+});

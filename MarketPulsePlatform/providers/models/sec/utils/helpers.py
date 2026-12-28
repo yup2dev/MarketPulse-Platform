@@ -39,7 +39,8 @@ FORMS = ("10-K", "10-K/A", "10-Q", "10-Q/A", "10-KT", "10-KT/A")
 STATEMENTS: dict[str, list[tuple[str, tuple[str, ...], str, bool]]] = {
     "income": [
         ("Revenue", ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
-                     "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "SalesRevenueGoodsNet"), "USD", True),
+                     "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "SalesRevenueGoodsNet",
+                     "RevenuesNetOfInterestExpense"), "USD", True),   # 맨 끝은 은행 · 증권사의 순영업수익
         ("Cost of Revenue", ("CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"), "USD", False),
         ("Gross Profit", ("GrossProfit",), "USD", False),
         ("Research & Development", ("ResearchAndDevelopmentExpense",), "USD", False),
@@ -82,7 +83,7 @@ STATEMENTS: dict[str, list[tuple[str, tuple[str, ...], str, bool]]] = {
         ("Stock-based Compensation", ("ShareBasedCompensation",), "USD", False),
         ("Operating Cash Flow", ("NetCashProvidedByUsedInOperatingActivities",
                                  "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"), "USD", True),
-        ("Capital Expenditure", ("PaymentsToAcquirePropertyPlantAndEquipment",), "USD", False),
+        ("Capital Expenditure", ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"), "USD", False),
         ("Investing Cash Flow", ("NetCashProvidedByUsedInInvestingActivities",
                                  "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"), "USD", False),
         ("Dividends Paid", ("PaymentsOfDividends", "PaymentsOfDividendsCommonStock"), "USD", False),

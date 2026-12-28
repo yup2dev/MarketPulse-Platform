@@ -282,12 +282,19 @@ export default function DataWidget({ spec, symbol: pageSymbol, onRemove, groups 
   else if (error) state = <StateView {...toState(error)} onRetry={() => reload()} compact />;
   else if (!rows.length) state = <StateView kind="empty" title={empty} compact />;
 
-  const body = state && !View?.ownsState ? state : (
+  const view = state && !View?.ownsState ? state : (
     <View
       rows={rows} meta={meta} quotes={quotes} ctx={ctx} state={state}
       symbol={symbol} setSymbol={setSymbol} setParam={setControl} options={viewOptions}
     />
   );
+  // 계산 방법 · 범위 (transform 이 meta.note 로 준다) — 머리줄에서는 잘리므로 뷰 아래에 온전히
+  const body = !state && meta?.note ? (
+    <div className="h-full min-h-0 flex flex-col">
+      <div className="flex-1 min-h-0">{view}</div>
+      <p className="flex-shrink-0 px-3 pb-2 text-[10.5px] leading-snug" style={{ color: 'var(--mp-muted)' }}>{meta.note}</p>
+    </div>
+  ) : view;
 
   return (
     <Card

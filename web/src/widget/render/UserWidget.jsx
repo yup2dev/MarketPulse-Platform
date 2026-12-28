@@ -2,14 +2,16 @@
  * UserWidget — 설정 화면에서 만든 사용자 정의 위젯 (type `user/{widget_id}`).
  *
  * 정의(store) + API 스키마를 UniversalWidget config 로 바꿔 넘길 뿐이다 — 그리는 일은
- * 전부 UniversalWidget 이 한다. 설정에서 정의를 고치면 store 가 바뀌고 이 위젯도 다시 그려진다.
+ * 전부 UniversalWidget 이 한다 ('테마 만들기'로 만든 것만 기본 테마 위젯과 같은 DataWidget). 설정에서 정의를 고치면 store 가 바뀌고 이 위젯도 다시 그려진다.
  */
 import { useEffect, useMemo, useState } from 'react';
 import UniversalWidget from './UniversalWidget';
+import { DataWidget } from '../engine';
 import BaseWidget from '../../common/widget/BaseWidget';
 import { schemaAPI } from '../../common';
 import useUserWidgetStore from '../../store/userWidgetStore';
 import { toWidgetConfig, USER_WIDGET_PREFIX } from '../registry/userWidgets';
+import { isTheme, themeSpec } from '../registry/themes';
 
 /** (provider, model) 스키마. 못 받아도 위젯은 그린다 (사용자 입력칸이 텍스트로 나올 뿐). */
 function useModelSchema(provider, model) {
@@ -35,6 +37,9 @@ export default function UserWidget({ widgetId, symbol, portfolioId, onRemove }) 
 
   const schema = useModelSchema(def?.provider, def?.model);
   const config = useMemo(() => (def && schema ? toWidgetConfig(def, schema) : null), [def, schema]);
+
+  const theme = useMemo(() => (isTheme(def) ? themeSpec(def) : null), [def]);
+  if (theme) return <DataWidget key={def.updated_at || id} spec={theme} onRemove={onRemove} />;
 
   if (!loaded || (def && !config)) {
     return <BaseWidget title={def?.name || 'My widget'} loading onRemove={onRemove} source={def?.provider || 'user'} />;

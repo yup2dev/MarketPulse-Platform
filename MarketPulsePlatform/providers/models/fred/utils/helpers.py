@@ -16,6 +16,7 @@ from MarketPulsePlatform.core.common import UpstreamError, add_warning
 
 OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
 SERIES_URL = "https://api.stlouisfed.org/fred/series"
+SEARCH_URL = "https://api.stlouisfed.org/fred/series/search"
 #: 계열 정보는 덧붙이는 것 — 늦거나 실패하면 빼고 간다
 SERIES_INFO_TIMEOUT = 5
 #: metadata 로 내는 계열 정보 칸
@@ -104,6 +105,16 @@ def observation_values(body: Any) -> dict[str, float]:
         except (KeyError, TypeError, ValueError):
             continue
     return out
+
+
+async def fred_json(url: str, api_key: str, **params: Any) -> dict[str, Any]:
+    """관측치가 아닌 경로(계열 정보 · 검색)의 응답 — 관측치와 같은 호출 간격을 지킨다."""
+    async with _semaphore():
+        body = await http.amake_json_request(url, params={"api_key": api_key, "file_type": "json", **params}, timeout=30)
+        await asyncio.sleep(SLOT_SECONDS)
+    if isinstance(body, dict) and body.get("error_message"):
+        raise UpstreamError(f"FRED: {body['error_message']}", provider="fred")
+    return body or {}
 
 
 async def observations(series_id: str, api_key: str, **params: Any) -> dict[str, float]:
