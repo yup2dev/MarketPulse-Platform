@@ -177,6 +177,7 @@ function TelegramLink() {
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const [st, setSt] = useState(null);     // { available, linked, enabled, label }
   const [busy, setBusy] = useState(false);
+  const [linkUrl, setLinkUrl] = useState(null);   // 방금 받은 연결 링크 (10분 유효)
 
   const load = useCallback(async () => {
     try {
@@ -206,11 +207,27 @@ function TelegramLink() {
     }
   };
 
-  const link = () => run(async () => {
-    const r = await notifyAPI.linkTelegram();
-    const url = (Array.isArray(r?.results) ? r.results[0] : r?.results)?.url;
-    if (url) window.open(url, '_blank', 'noopener');
-  });
+  // 창은 클릭한 순간에 연다 — 서버 응답을 기다린 뒤 열면 브라우저가 팝업으로 막는다.
+  // 막혀도 화면에 링크를 남겨 직접 누를 수 있게 한다
+  const link = async () => {
+    const win = window.open('', '_blank');
+    setBusy(true);
+    try {
+      const r = await notifyAPI.linkTelegram();
+      const url = (Array.isArray(r?.results) ? r.results[0] : r?.results)?.url;
+      if (!url) throw new Error('연결 링크를 받지 못했어요');
+      setLinkUrl(url);
+      if (win) {
+        win.opener = null;
+        win.location.href = url;
+      }
+    } catch (e) {
+      win?.close();
+      notify.fail(e, '텔레그램 요청이 실패했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (!st) return null;
   if (!st.available) {
@@ -236,6 +253,13 @@ function TelegramLink() {
       {on && <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} disabled={busy} onClick={() => run(notifyAPI.testTelegram, '시험 메시지를 보냈어요')}>시험</button>}
       {st.linked && <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} disabled={busy} onClick={() => run(notifyAPI.unlinkTelegram, '연결을 해제했어요')}>해제</button>}
       {!on && <button type="button" className={`${BTN_PRIMARY} !h-7 !text-xs`} disabled={busy} onClick={link}>{st.linked ? '다시 연결' : '연결'}</button>}
+      {!on && linkUrl && (
+        <p className="basis-full text-xs text-[var(--mp-muted)]">
+          텔레그램이 안 열렸으면{' '}
+          <a href={linkUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--mp-accent)] underline">여기를 눌러 봇을 여세요</a>
+          {' '}— 봇 대화창에서 <b>시작</b>을 누르면 연결돼요 (10분 안에). 휴대폰에서 이 링크를 열어도 돼요.
+        </p>
+      )}
     </section>
   );
 }
