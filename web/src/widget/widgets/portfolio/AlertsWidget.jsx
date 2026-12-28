@@ -195,7 +195,7 @@ function LinkHelp({ url }) {
         <li><b>휴대폰</b>: 카메라로 QR 을 찍어 텔레그램을 열어요</li>
         <li><b>PC</b>: <a href={url} target="_blank" rel="noopener noreferrer" className={A}>텔레그램 앱으로 열기</a>
           {web && <> · 앱이 없으면 <a href={web} target="_blank" rel="noopener noreferrer" className={A}>텔레그램 웹으로 열기</a></>}</li>
-        <li>봇 대화창에서 <b>시작(START)</b> 을 누르면 연결돼요 — 10분 안에. 이 창으로 돌아오면 바로 반영돼요</li>
+        <li>봇 대화창에서 <b>시작(START)</b> 을 누르면 연결돼요 — 30분 안에. 이 창으로 돌아오면 바로 반영돼요</li>
       </ol>
     </div>
   );
@@ -207,7 +207,7 @@ function TelegramLink() {
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const [st, setSt] = useState(null);     // { available, linked, enabled, label }
   const [busy, setBusy] = useState(false);
-  const [linkUrl, setLinkUrl] = useState(null);   // 방금 받은 연결 링크 (10분 유효)
+  const [linkUrl, setLinkUrl] = useState(null);   // 방금 받은 연결 링크 (30분 유효)
 
   const load = useCallback(async () => {
     try {
@@ -224,12 +224,12 @@ function TelegramLink() {
     return () => window.removeEventListener('focus', load);
   }, [load]);
 
-  // 링크를 받은 뒤 휴대폰으로 연결하면 이 창에 focus 가 오지 않는다 — 연결될 때까지 (최대 10분) 3초마다 확인
+  // 링크를 받은 뒤 휴대폰으로 연결하면 이 창에 focus 가 오지 않는다 — 연결될 때까지 (최대 30분) 3초마다 확인
   const waiting = Boolean(linkUrl) && !(st?.linked && st?.enabled);
   useEffect(() => {
     if (!waiting) return undefined;
     const id = setInterval(load, 3000);
-    const stop = setTimeout(() => setLinkUrl(null), 10 * 60 * 1000);
+    const stop = setTimeout(() => setLinkUrl(null), 30 * 60 * 1000);
     return () => { clearInterval(id); clearTimeout(stop); };
   }, [waiting, load]);
 

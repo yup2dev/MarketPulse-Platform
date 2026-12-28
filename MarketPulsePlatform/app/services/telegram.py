@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 
 CHANNEL = "telegram"
 API = "https://api.telegram.org"
-LINK_TTL = 10 * 60          # 초
+LINK_TTL = 30 * 60          # 초
 POLL_TIMEOUT = 25           # getUpdates 롱 폴링 (초)
 MAX_TEXT = 3500             # sendMessage 는 4096 자까지
 
@@ -96,8 +96,11 @@ def handle_update(app_sessions: Callable[[], Any], update: dict[str, Any], now: 
     with app_sessions() as db:
         if cmd == "/start":
             user_id = _take_code(arg.strip(), now) if arg.strip() else None
-            if not user_id:
-                return chat_id, "MarketPulse 알림 봇입니다. 연결하려면 사이트의 알림 화면에서 '텔레그램 연결'을 눌러 주세요 (링크는 10분 동안 유효)."
+            if not user_id:   # 로그 레벨은 WARNING 이 기본이라 연결 실패 · 성공을 warning 으로 남긴다 (코드는 싣지 않는다)
+                log.warning("telegram /start without a valid link code (%s)", "expired or unknown" if arg.strip() else "no code")
+                return chat_id, ("링크가 만료됐거나 잘못됐어요. 사이트의 포트폴리오 › 알림에서 '연결'을 다시 누르고 새 링크로 열어 주세요 (30분 동안 유효)."
+                                 if arg.strip() else
+                                 "MarketPulse 알림 봇입니다. 연결하려면 사이트의 포트폴리오 › 알림에서 '연결'을 눌러 그 링크로 열어 주세요.")
             row = channel(db, user_id)
             stamp = datetime.utcnow()
             if row is None:
@@ -105,6 +108,7 @@ def handle_update(app_sessions: Callable[[], Any], update: dict[str, Any], now: 
                 db.add(row)
             row.target, row.label, row.enabled, row.updated_at = str(chat_id), _label(chat, msg.get("from") or {}), True, stamp
             db.commit()
+            log.warning("telegram linked a chat for user %s", user_id)
             return chat_id, "연결했습니다. 가격 알림이 울리면 여기로도 보내 드릴게요. 그만 받으려면 /stop"
         if cmd == "/stop":
             rows = db.query(UserNotifyChannel).filter(UserNotifyChannel.channel == CHANNEL,

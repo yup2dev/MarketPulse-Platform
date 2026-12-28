@@ -58,7 +58,7 @@ def test_link_send_block_and_stop(client, login, bot):
     assert "사이트" in telegram.handle_update(sessions, _start("wrong-code"))[1]      # 모르는 코드는 연결하지 않는다
     chat, reply = telegram.handle_update(sessions, _start(code))
     assert chat == 777 and "연결" in reply
-    assert telegram.handle_update(sessions, _start(code))[1].startswith("MarketPulse")  # 코드는 한 번만
+    assert telegram.handle_update(sessions, _start(code))[1].startswith("링크가 만료")  # 코드는 한 번만
     state = client.get("/api/notify/telegram", headers=h).json()["results"]
     assert state == {"available": True, "linked": True, "enabled": True, "label": "@kim"}
 
