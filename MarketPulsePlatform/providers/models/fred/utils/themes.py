@@ -104,11 +104,14 @@ def unit_of(units: str) -> tuple[str, float]:
 
 
 def averages(values: dict[str, float], key: Any, need: int) -> dict[str, float]:
-    """{날짜: 값} → {key(날짜): 평균}. 관측이 need 개보다 적은 칸은 뺀다."""
+    """{날짜: 값} → {key(날짜): 평균}. 양 끝(아직 다 차지 않은 기간)은 관측이 need 개보다 적으면 뺀다.
+
+    가운데 빠진 달(통계 발표가 취소된 2025-10 처럼)은 남은 관측으로 평균을 낸다 — 한 달 때문에 한 해를 버리지 않는다."""
     groups: dict[str, list[float]] = {}
     for d, v in values.items():
         groups.setdefault(key(d), []).append(v)
-    return {k: sum(v) / len(v) for k, v in sorted(groups.items()) if len(v) >= need}
+    ends = {min(groups, default=None), max(groups, default=None)}
+    return {k: sum(v) / len(v) for k, v in sorted(groups.items()) if len(v) >= need or k not in ends}
 
 
 def by_period(values: dict[str, float], frequency: str, period: str) -> dict[str, float]:

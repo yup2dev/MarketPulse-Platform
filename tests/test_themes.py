@@ -265,6 +265,13 @@ def test_custom_fred_theme(fred_http):
     assert [r["value"] for r in fred_custom(symbols="YEARLY", period="annual")[0]] == [50, 60]
 
 
+def test_fred_average_keeps_a_year_with_one_missing_month():
+    months = {f"{y}-{m:02d}-01": float(y) for y in (2024, 2025) for m in range(1, 13)} | {"2026-01-01": 9.0}
+    del months["2025-10-01"]                                                                   # 발표되지 않은 달
+    assert fred.by_period(months, "M", "annual") == {"2024-01-01": 2024, "2025-01-01": 2025}
+    assert list(fred.by_period(months, "M", "quarter"))[-1] == "2025-10-01"                    # 한 달뿐인 2026Q1 은 뺀다
+
+
 def test_fred_series_search(fred_http):
     from MarketPulsePlatform.providers.models.fred import fred_provider
 
