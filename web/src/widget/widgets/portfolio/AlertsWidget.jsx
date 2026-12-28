@@ -10,6 +10,7 @@ import { BellRing, CheckCheck, Plus, Send, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { alertAPI, notify, notifyAPI } from '../../../common';
 import WidgetCard from '../../../common/widget/WidgetCard';
+import { startCommand, webTelegramUrl } from '../../../common/util/telegram';
 import useAuthStore from '../../../store/authStore';
 import { MpGrid } from '../../engine';
 import {
@@ -172,28 +173,12 @@ export default function AlertsWidget({ onRemove }) {
   );
 }
 
-/** t.me 링크 → 텔레그램 웹 주소 (PC 에 텔레그램 앱이 없으면 t.me 의 START BOT(tg://)이 아무 일도 하지 않는다) */
-function webTelegramUrl(url) {
-  try {
-    const u = new URL(url);
-    const domain = u.pathname.replace(/^\//, '');
-    const start = u.searchParams.get('start') || '';
-    return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(`tg://resolve?domain=${domain}&start=${start}`)}`;
-  } catch {
-    return null;
-  }
-}
-
 /** 연결 링크를 받은 뒤 보이는 도움말 — 휴대폰 QR · 텔레그램 웹 · 링크 직접 열기. QR 은 브라우저에서 그린다 (코드를 밖으로 보내지 않는다) */
 function LinkHelp({ url }) {
   const web = webTelegramUrl(url);
   const A = 'font-semibold text-[var(--mp-accent)] underline';
   const [copied, setCopied] = useState(false);
-  let command = null;
-  try {
-    const start = new URL(url).searchParams.get('start');
-    if (start) command = `/start ${start}`;
-  } catch { /* 링크가 이상하면 이 줄을 숨긴다 */ }
+  const command = startCommand(url);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(command);

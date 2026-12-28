@@ -103,7 +103,8 @@ export default function DashboardGrid({
   // If screen changes (tab switch), reload from storage — 공유 배치는 정의가 바뀔 때마다 그대로 따른다
   useEffect(() => {
     if (!shared) setWidgets(load(screen, defaultWidgets));
-  }, [screen]);
+    // 탭이 바뀔 때만 다시 읽는다 — defaultWidgets 를 넣으면 부모가 배열을 새로 만들 때마다 사용자 배치가 기본값으로 돌아간다
+  }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (shared) setWidgets(defaultWidgets);
   }, [shared, defaultWidgets]);

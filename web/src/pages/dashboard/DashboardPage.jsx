@@ -165,7 +165,8 @@ function DashboardScreen({ pathname, config, menus }) {
     } else {
       setSplitTree(withTab(loadSplitTree(pathname, defaultSection, activeWsId), tabParam));
     }
-  }, [activeWorkspace?.id, splitTreeFromBackend]);
+    // 워크스페이스가 바뀔 때만 — 페이지 · 탭 변경은 아래 효과들이 맡는다 (여기서도 반응하면 같은 트리를 두 번 덮어쓴다)
+  }, [activeWorkspace?.id, splitTreeFromBackend]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateTree = useCallback(
     (newTree) => {
@@ -190,7 +191,8 @@ function DashboardScreen({ pathname, config, menus }) {
     if (!isDashboard) {
       setSplitTree(withTab(single(loadSplitTree(pathname, defaultSection, null)), tabParam));
     }
-  }, [pathname]);
+    // 페이지가 바뀔 때만 — ?tab= 변경은 location.key 효과가 맡는다
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 메뉴 진입(?tab=) 시 첫 pane 탭 전환. 같은 하위 메뉴를 다시 눌러도 navigate가 새
   // location.key를 만들므로 다시 적용된다(사용자가 탭을 옮긴 뒤 메뉴로 되돌아오는 경우).
@@ -217,7 +219,8 @@ function DashboardScreen({ pathname, config, menus }) {
       setSymbol(symbolFromUrl);
       setLastSymbol(symbolFromUrl);
     }
-  }, [symbolFromUrl]);
+    // 주소의 symbol 이 바뀔 때만 — symbol 을 넣으면 사용자가 고른 종목을 주소 값으로 되돌린다
+  }, [symbolFromUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Widget menu (pane-aware) ────────────────────────────────────────────
   const [menuState, setMenuState] = useState({ open: false, paneId: null });

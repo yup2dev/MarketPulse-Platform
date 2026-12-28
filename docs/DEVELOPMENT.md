@@ -66,6 +66,7 @@ copy .env.example .env                              # 키 채우기
 # http://127.0.0.1:8000/api/data/fred/FredSeries?symbol=DGS10
 # http://127.0.0.1:8000/api/data/krx/StockList?asset_class=etf
 .venv\Scripts\python -m pytest
+cd web && npm test                                   # 화면 테스트 (vitest — src/__tests__, 순수 계산 · 위젯 등록표). CI 는 lint → test → build
 ```
 
 | 환경 변수 | 쓰임 |

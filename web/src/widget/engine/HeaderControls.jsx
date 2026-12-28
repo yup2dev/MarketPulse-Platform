@@ -57,7 +57,8 @@ export function ControlSelect({ control, value, onChange, params }) {
       })
       .catch(() => {});
     return () => { alive = false; };
-  }, [from, endpoint, ready]);
+    // control.options 는 정의의 고정 선택지다 — 렌더마다 새 배열이면 같은 목록을 계속 다시 받는다
+  }, [from, endpoint, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Select value={value} options={loaded || control.options} onChange={onChange} title={control.label} menuWidth="min-w-[180px]" />;
 }
 
