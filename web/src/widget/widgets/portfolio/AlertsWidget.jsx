@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { BellRing, CheckCheck, Plus, Send, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { alertAPI, notify, notifyAPI } from '../../../common';
 import WidgetCard from '../../../common/widget/WidgetCard';
 import useAuthStore from '../../../store/authStore';
@@ -171,6 +172,35 @@ export default function AlertsWidget({ onRemove }) {
   );
 }
 
+/** t.me 링크 → 텔레그램 웹 주소 (PC 에 텔레그램 앱이 없으면 t.me 의 START BOT(tg://)이 아무 일도 하지 않는다) */
+function webTelegramUrl(url) {
+  try {
+    const u = new URL(url);
+    const domain = u.pathname.replace(/^\//, '');
+    const start = u.searchParams.get('start') || '';
+    return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(`tg://resolve?domain=${domain}&start=${start}`)}`;
+  } catch {
+    return null;
+  }
+}
+
+/** 연결 링크를 받은 뒤 보이는 도움말 — 휴대폰 QR · 텔레그램 웹 · 링크 직접 열기. QR 은 브라우저에서 그린다 (코드를 밖으로 보내지 않는다) */
+function LinkHelp({ url }) {
+  const web = webTelegramUrl(url);
+  const A = 'font-semibold text-[var(--mp-accent)] underline';
+  return (
+    <div className="basis-full flex flex-wrap items-center gap-3 pt-1 text-xs text-[var(--mp-muted)]">
+      <div className="p-1.5 bg-white rounded"><QRCodeSVG value={url} size={96} /></div>
+      <ol className="flex-1 min-w-[200px] list-decimal pl-4 space-y-0.5">
+        <li><b>휴대폰</b>: 카메라로 QR 을 찍어 텔레그램을 열어요</li>
+        <li><b>PC</b>: <a href={url} target="_blank" rel="noopener noreferrer" className={A}>텔레그램 앱으로 열기</a>
+          {web && <> · 앱이 없으면 <a href={web} target="_blank" rel="noopener noreferrer" className={A}>텔레그램 웹으로 열기</a></>}</li>
+        <li>봇 대화창에서 <b>시작(START)</b> 을 누르면 연결돼요 — 10분 안에. 이 창으로 돌아오면 바로 반영돼요</li>
+      </ol>
+    </div>
+  );
+}
+
 /** 텔레그램 연결 줄 — 서버에 봇이 없으면 사용자에게는 그리지 않고, 관리자에게만 '토큰 없음' 안내를 보인다.
  *  연결 링크를 연 뒤 이 창으로 돌아오면 다시 확인한다 */
 function TelegramLink() {
@@ -193,6 +223,15 @@ function TelegramLink() {
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, [load]);
+
+  // 링크를 받은 뒤 휴대폰으로 연결하면 이 창에 focus 가 오지 않는다 — 연결될 때까지 (최대 10분) 3초마다 확인
+  const waiting = Boolean(linkUrl) && !(st?.linked && st?.enabled);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const id = setInterval(load, 3000);
+    const stop = setTimeout(() => setLinkUrl(null), 10 * 60 * 1000);
+    return () => { clearInterval(id); clearTimeout(stop); };
+  }, [waiting, load]);
 
   const run = async (fn, ok) => {
     setBusy(true);
@@ -253,13 +292,7 @@ function TelegramLink() {
       {on && <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} disabled={busy} onClick={() => run(notifyAPI.testTelegram, '시험 메시지를 보냈어요')}>시험</button>}
       {st.linked && <button type="button" className={`${BTN_GHOST} !h-7 !text-xs`} disabled={busy} onClick={() => run(notifyAPI.unlinkTelegram, '연결을 해제했어요')}>해제</button>}
       {!on && <button type="button" className={`${BTN_PRIMARY} !h-7 !text-xs`} disabled={busy} onClick={link}>{st.linked ? '다시 연결' : '연결'}</button>}
-      {!on && linkUrl && (
-        <p className="basis-full text-xs text-[var(--mp-muted)]">
-          텔레그램이 안 열렸으면{' '}
-          <a href={linkUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--mp-accent)] underline">여기를 눌러 봇을 여세요</a>
-          {' '}— 봇 대화창에서 <b>시작</b>을 누르면 연결돼요 (10분 안에). 휴대폰에서 이 링크를 열어도 돼요.
-        </p>
-      )}
+      {!on && linkUrl && <LinkHelp url={linkUrl} />}
     </section>
   );
 }
