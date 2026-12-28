@@ -2,7 +2,7 @@
  * 화면 — 이름 · 탭 목록은 DB 메뉴(store/menuStore)가 정하고, 여기는 코드로만 할 수 있는 것만 둔다.
  *
  *   SCREENS[화면 주소]
- *     needsSymbol · needsStrategy · needsQuantWorkflow · needsPortfolio   머리줄에 띄울 코드 부품
+ *     needsSymbol · needsStrategy · needsQuantWorkflow · needsPortfolioBar · needsPortfolio   머리줄에 띄울 코드 부품
  *     tabs[탭 id]   코드 위젯이 있는 탭 — defaultWidgets(기본 배치) · widgets(위젯 메뉴 카탈로그)
  *                   여기 없는 탭은 위젯이 전부 DB 행이다 (기본 제공 위젯의 화면 등록)
  *
@@ -40,12 +40,25 @@ export const SCREENS = {
   },
   // 머리줄 왼쪽에 전략 드롭다운 (widget/widgets/backtest/StrategyPicker)
   '/backtest': { needsStrategy: true },
-  // 내 자산 — 탭마다 위젯 하나가 화면을 채운다
+  // 내 자산 — 보유 탭은 퀀트 화면처럼 머리줄(PortfolioBar)에서 포트폴리오를 고르고 나뉜 위젯이 같이 따른다
   '/portfolio': {
+    needsPortfolioBar: true,
     tabs: {
       holdings: {
-        defaultWidgets: [{ id: 'my-portfolio-1', type: 'my-portfolio', x: 0, y: 0, w: 12, h: 18 }],
-        widgets: [{ id: 'my-portfolio', name: 'Portfolio', description: 'Holdings, P&L, allocation and performance from your trades' }],
+        defaultWidgets: [
+          { id: 'portfolio-summary-1', type: 'portfolio-summary', x: 0, y: 0, w: 12, h: 2 },
+          { id: 'portfolio-holdings-1', type: 'portfolio-holdings', x: 0, y: 2, w: 8, h: 7 },
+          { id: 'portfolio-allocation-1', type: 'portfolio-allocation', x: 8, y: 2, w: 4, h: 7 },
+          { id: 'portfolio-performance-1', type: 'portfolio-performance', x: 0, y: 9, w: 6, h: 8 },
+          { id: 'portfolio-transactions-1', type: 'portfolio-transactions', x: 6, y: 9, w: 6, h: 8 },
+        ],
+        widgets: [
+          { id: 'portfolio-summary', name: 'Portfolio Summary', description: 'Value, cost, unrealized and realized P&L, day change' },
+          { id: 'portfolio-holdings', name: 'Holdings', description: 'Quantity, average cost, last close, P&L and weight per stock' },
+          { id: 'portfolio-performance', name: 'Performance', description: 'Value vs cost, or time-weighted return vs benchmark, with risk stats' },
+          { id: 'portfolio-allocation', name: 'Allocation', description: 'Sector and holding weights' },
+          { id: 'portfolio-transactions', name: 'Transactions', description: 'Add buys, sells and dividends; holdings are computed from these' },
+        ],
       },
       watchlist: {
         defaultWidgets: [{ id: 'my-watchlist-1', type: 'my-watchlist', x: 0, y: 0, w: 12, h: 12 },

@@ -32,6 +32,7 @@ import SymbolPicker from '../../common/components/SymbolPicker';
 import WatchStar from '../../common/components/WatchStar';
 import StrategyPicker from '../../widget/widgets/backtest/StrategyPicker';
 import QuantWorkflow from '../../widget/widgets/quant/QuantWorkflow';
+import PortfolioBar from '../../widget/widgets/portfolio/PortfolioBar';
 
 // ── Split tree helpers (localStorage — kept as offline fallback) ─────────────
 
@@ -360,6 +361,7 @@ function DashboardScreen({ pathname, config, menus }) {
               </span>
               {config.needsStrategy && <StrategyPicker />}
               {config.needsQuantWorkflow && <QuantWorkflow />}
+              {config.needsPortfolioBar && <PortfolioBar />}
               {isDashboard && (
                 <WorkspaceSelector
                   workspaces={workspaces}

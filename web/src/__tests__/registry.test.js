@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../widget/widgets/chartstudio/ChartStudioWidget', () => ({ default: () => null }));
 vi.mock('../widget/widgets/quant/StrategySettings', () => ({ default: () => null }));
 vi.mock('../widget/widgets/quant/PortfolioSettings', () => ({ default: () => null }));
-vi.mock('../widget/widgets/portfolio/HoldingsWidget', () => ({ default: () => null }));
+vi.mock('../widget/widgets/portfolio/PortfolioWidgets', () => Object.fromEntries(
+  ['Summary', 'Holdings', 'Allocation', 'Performance', 'Transactions'].map((n) => [`Portfolio${n}Widget`, () => null]),
+));
 vi.mock('../widget/widgets/portfolio/WatchlistWidget', () => ({ default: () => null }));
 vi.mock('../widget/widgets/portfolio/AlertsWidget', () => ({ default: () => null }));
 vi.mock('../widget/widgets/portfolio/ScreenerWidget', () => ({ default: () => null }));

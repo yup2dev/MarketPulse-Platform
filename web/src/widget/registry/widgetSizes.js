@@ -28,6 +28,11 @@ export const WIDGET_SIZES = {
   'chart-studio':             S('panel', { w: 12, h: 12, minW: 8, minH: 8 }),
   'quant-strategy-settings':  S('panel', { w: 12, h: 14, minW: 8, minH: 10 }),
   'quant-portfolio-settings': S('panel', { w: 12, h: 14, minW: 8, minH: 10 }),
+  'portfolio-summary':        S('strip'),
+  'portfolio-holdings':       S('table', { w: 8, minW: 5 }),
+  'portfolio-allocation':     S('chart', { w: 4, h: 7, minW: 3 }),
+  'portfolio-performance':    S('chart', { h: 8, minW: 5 }),
+  'portfolio-transactions':   S('table', { h: 8, minH: 5 }),
 };
 
 // 등록되지 않은 위젯(model/*, copilot/* 동적 위젯)

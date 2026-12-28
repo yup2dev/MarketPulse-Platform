@@ -44,7 +44,8 @@ function save(screen, widgets) {
  * (seen 이 없던 예전 저장분은 저장된 배치의 종류를 seen 으로 본다)
  */
 // 없앤 코드 위젯 — 저장된 배치에서 조용히 뺀다 (git 이력 참고: 백테스트 설정 패널은 머리줄 StrategyPicker 로 옮겼다)
-const RETIRED_TYPES = new Set(['bt-settings']);
+// 'my-portfolio' 는 2026-12-28 에 요약 · 보유 · 비중 · 성과 · 거래 위젯(portfolio-*)으로 나눴다
+const RETIRED_TYPES = new Set(['bt-settings', 'my-portfolio']);
 
 function load(screen, defaults) {
   const stored = read(storageKey(screen));
