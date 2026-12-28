@@ -188,6 +188,20 @@ function webTelegramUrl(url) {
 function LinkHelp({ url }) {
   const web = webTelegramUrl(url);
   const A = 'font-semibold text-[var(--mp-accent)] underline';
+  const [copied, setCopied] = useState(false);
+  let command = null;
+  try {
+    const start = new URL(url).searchParams.get('start');
+    if (start) command = `/start ${start}`;
+  } catch { /* 링크가 이상하면 이 줄을 숨긴다 */ }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
     <div className="basis-full flex flex-wrap items-center gap-3 pt-1 text-xs text-[var(--mp-muted)]">
       <div className="p-1.5 bg-white rounded"><QRCodeSVG value={url} size={96} /></div>
@@ -196,6 +210,13 @@ function LinkHelp({ url }) {
         <li><b>PC</b>: <a href={url} target="_blank" rel="noopener noreferrer" className={A}>텔레그램 앱으로 열기</a>
           {web && <> · 앱이 없으면 <a href={web} target="_blank" rel="noopener noreferrer" className={A}>텔레그램 웹으로 열기</a></>}</li>
         <li>봇 대화창에서 <b>시작(START)</b> 을 누르면 연결돼요 — 30분 안에. 이 창으로 돌아오면 바로 반영돼요</li>
+        {command && (
+          <li>
+            그래도 &quot;연결하려면…&quot; 이라고 답하면 (이미 봇과 대화한 적이 있을 때) 봇에게 이 글을 그대로 보내세요{' '}
+            <code className="px-1 rounded bg-[var(--mp-tag)] text-[var(--mp-text)] select-all">{command}</code>{' '}
+            <button type="button" className={A} onClick={copy}>{copied ? '복사됨' : '복사'}</button>
+          </li>
+        )}
       </ol>
     </div>
   );
