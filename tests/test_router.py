@@ -54,13 +54,14 @@ def test_routers_are_found_without_registration(autoroutes):
 
 
 def test_every_registered_model_gets_a_route_by_its_name():
-    """fetcher_dict 에 등록한 이름 그대로 /api/data/{provider}/{모델} — 손으로 선언하는 경로는 없다."""
+    """fetcher_dict 에 등록한 이름 그대로 /api/data/{provider}/{모델} — 손으로 선언하는 경로는 없다. 닫은 provider 는 하나도 없다."""
     from MarketPulsePlatform.app.main import app
     from MarketPulsePlatform.core import Registry
 
-    reg = Registry.from_package()
+    served = {f"/api/data/{p}/{m}" for p, m, _ in Registry.from_package(include_closed=False).models()}
+    closed = {f"/api/data/{p}/{m}" for p, m, _ in Registry.from_package().models()} - served
     paths = set(app.openapi()["paths"])
-    assert {f"/api/data/{p}/{m}" for p, m, _ in reg.models()} <= paths
+    assert served <= paths and closed and not closed & paths
     assert {"/api/data/fred/FredSeries", "/api/data/ecos/EcosSeries", "/api/data/yahoo/PricePerformance"} <= paths
     assert not any(p.startswith(("/api/macro", "/api/stock", "/api/quant/", "/api/system")) for p in paths)
 

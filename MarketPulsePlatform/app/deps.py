@@ -34,8 +34,8 @@ from MarketPulsePlatform.core.query import (
 
 @lru_cache
 def get_registry() -> Registry:
-    """providers/models/<이름>/ 폴더마다 provider 하나 — 폴더를 추가하면 저절로 붙는다."""
-    return Registry.from_package()
+    """providers/models/<이름>/ 폴더마다 provider 하나 — 폴더를 추가하면 저절로 붙는다. 닫아 둔 것(Provider.closed)은 싣지 않는다."""
+    return Registry.from_package(include_closed=False)
 
 
 def build_cache(settings: Settings) -> Cache:

@@ -8,4 +8,5 @@ finmind_provider = Provider(
     website="https://finmindtrade.com",
     fetcher_dict={"MonthlyRevenue": FinmindMonthlyRevenueFetcher},
     cache_ttl=6 * 60 * 60,  # 월별 발표 — 실제 캐시는 CACHE_PROVIDERS 에 finmind 가 있을 때만
+    closed="약관 — 원자료를 다시 배포할 수 없다",
 )

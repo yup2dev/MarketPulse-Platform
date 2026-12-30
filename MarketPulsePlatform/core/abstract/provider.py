@@ -17,6 +17,8 @@ class Provider:
     #: 모델 결과를 캐시해도 되는 기본 시간(초) — fetcher.cache_ttl 이 있으면 그것이 이긴다.
     #: 선언만으로는 캐시하지 않는다. 운영 설정(CACHE_PROVIDERS)에서 허용한 provider 만 캐시한다.
     cache_ttl: Optional[int] = None
+    #: 앱이 내보내지 않는 이유 (약관 등) — 적으면 /api/data 경로 · provider 목록 · Copilot 에서 모두 빠진다. 수집 코드는 쓸 수 있다
+    closed: str = ""
 
     def __post_init__(self) -> None:
         for model, fetcher in self.fetcher_dict.items():

@@ -8,4 +8,5 @@ finra_provider = Provider(
     website="https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics",
     fetcher_dict={"FinraSeries": FinraSeriesFetcher},
     cache_ttl=6 * 60 * 60,  # 월별 통계 — 실제 캐시는 CACHE_PROVIDERS 에 finra 가 있을 때만
+    closed="약관 — 서면 동의 없이 표시 · 배포할 수 없다",
 )

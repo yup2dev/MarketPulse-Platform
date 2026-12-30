@@ -1,4 +1,6 @@
 """웹 API — 게이트웨이 · provider 목록 · 스키마 · command · 오류 응답."""
+import pytest
+
 from MarketPulsePlatform.app import deps
 
 
@@ -36,11 +38,19 @@ def test_file_sqlite_uses_wal_and_busy_timeout(tmp_path):
             assert db.execute(text("PRAGMA busy_timeout")).scalar() == BUSY_TIMEOUT_MS
 
 
+@pytest.mark.parametrize("path", ["finra/FinraSeries", "finmind/MonthlyRevenue", "kalshi/FedOdds", "defillama/StablecoinSupply"])
+def test_closed_providers_are_not_served(client, path):
+    """약관 때문에 닫은 원출처 — 조회 · 스키마 · 문서 어디에도 없다."""
+    assert client.get(f"/api/data/{path}").status_code == 404
+    assert client.get(f"/api/data/{path}/schema").status_code == 404
+    assert f"/api/data/{path}" not in client.get("/openapi.json").json()["paths"]
+
+
 def test_providers_catalog(client, reference):
     res = client.get("/api/providers").json()
     body = {p["id"]: p for p in res["providers"]}
     assert res["total_providers"] == len(body) and set(res["groups"]) >= {"macro", "stock", "quant"}
-    assert sorted(body) == ["alphavantage", "altdata", "bls", "cftc", "dart", "db", "defillama", "ecos", "eia", "epoch", "finmind", "finra", "fmp", "fred", "kalshi", "kis", "kosis", "krx", "marketpulse", "nasdaq", "nasdaqtrader", "nyfed", "oecd", "ofr", "polygon", "portwatch", "quantlib", "sec", "social", "tiingo", "treasury", "wsj", "yahoo"]
+    assert sorted(body) == ["alphavantage", "altdata", "bls", "cftc", "dart", "db", "ecos", "eia", "epoch", "fmp", "fred", "kis", "kosis", "krx", "marketpulse", "nasdaq", "nasdaqtrader", "nyfed", "oecd", "ofr", "polygon", "portwatch", "quantlib", "sec", "social", "tiingo", "treasury", "wsj", "yahoo"]
     fred = body["fred"]
     assert (fred["name"], fred["website"], fred["credentials"]) == (
         "FRED", "https://fred.stlouisfed.org", [{"key": "fred_api_key", "label": "API Key"}])

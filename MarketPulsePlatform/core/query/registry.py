@@ -82,11 +82,12 @@ class Registry:
 
     # ── 만들기 ──────────────────────────────────────────────
     @classmethod
-    def from_package(cls, package: str = PROVIDERS_PACKAGE, process_package: str = PROCESS_PACKAGE) -> "Registry":
+    def from_package(cls, package: str = PROVIDERS_PACKAGE, process_package: str = PROCESS_PACKAGE,
+                     *, include_closed: bool = True) -> "Registry":
         """package 의 하위 폴더마다 provider 하나 — 폴더의 __init__.py 에 정의된 Provider 를 모은다 (폴더 이름 순).
 
         Provider 가 없거나 둘 이상이면, 이름이 폴더 이름과 다르면 실패한다 — 조용히 빠지면 경로의 선택지가 사라진다.
-        import 오류도 그대로 올린다.
+        import 오류도 그대로 올린다. include_closed=False 면 Provider.closed 가 적힌 것을 뺀다 (앱이 이렇게 부른다).
         """
         registry = cls()
         pkg = import_module(package)
@@ -99,7 +100,8 @@ class Registry:
                 raise MpError(f"{module.__name__}: Provider 가 하나여야 합니다 ({len(found)}개)")
             if found[0].name != info.name:
                 raise MpError(f"{module.__name__}: provider 이름({found[0].name})이 폴더 이름({info.name})과 다릅니다")
-            registry.add(found[0])
+            if include_closed or not found[0].closed:
+                registry.add(found[0])
         if process_package:
             for process in _process_classes(process_package):
                 registry.add_process(process)

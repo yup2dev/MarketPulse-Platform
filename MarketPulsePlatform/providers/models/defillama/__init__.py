@@ -8,4 +8,5 @@ defillama_provider = Provider(
     website="https://defillama.com/stablecoins",
     fetcher_dict={"StablecoinSupply": DefillamaStablecoinSupplyFetcher},
     cache_ttl=60 * 60,  # 일별 통계 — 실제 캐시는 CACHE_PROVIDERS 에 defillama 가 있을 때만
+    closed="약관 — 허락 없이 다시 공개할 수 없다",
 )
