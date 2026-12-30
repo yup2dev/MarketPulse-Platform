@@ -1,7 +1,7 @@
 # MarketPulse Platform — 개발 문서
 
 TET 파이프라인 · `QueryParams`/`Data` 추상화 · provider 레지스트리 위에 선 Mp 데이터 플랫폼이다.
-provider: fred · yahoo · ecos · kosis · krx · kis · quantlib · db · marketpulse 외 (`GET /api/providers`). 계획: `.claude/plans/tet-platform.plan.md`
+provider: fred · yahoo · ecos · kosis · krx · kis · quantlib · db · marketpulse · altdata(로컬 SQLite `ALTDATA_DB`, 기본 `var/altdata.db`) 외 (`GET /api/providers`). 계획: `.claude/plans/tet-platform.plan.md`
 
 ## 층 — import 방향 (거꾸로는 안 된다, `tests/test_architecture.py` 가 지킨다)
 

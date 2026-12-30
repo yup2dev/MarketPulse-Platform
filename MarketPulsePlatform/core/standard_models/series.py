@@ -6,6 +6,10 @@ symbol 표기 — 계열을 가리키는 코드를 '/' 로 잇는다. 쉼표로 
     fred    DGS10                                   계열 ID
     ecos    722Y001/0101000                         통계표/항목1[/항목2/항목3]
     kosis   101/DT_1J22003/T/0                      기관/통계표[/항목[/분류1[/분류2]]] (빠진 코드 = 전부)
+    cftc    088691/net                              계약 코드/net(순포지션) · oi(미결제약정)
+    portwatch  HORMUZ/tanker                        통로[/tanker · container]
+    finra · ofr · nyfed · treasury · defillama      정해진 코드 — 모델의 선택지에 있다 (MARGIN_DEBT · FSI · SOFR · TGA · USD)
+    finmind 2330                                    대만 종목 번호
 주기(빈도) 같은 소스 고유 파라미터는 provider QueryParams 에 있다.
 """
 from datetime import date as date_type

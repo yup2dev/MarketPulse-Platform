@@ -13,9 +13,11 @@ provider 는 `import MarketPulsePlatform.core.common.http as http` 후 `http.ama
 `from ... import amake_json_request` 로 가져오면 테스트가 바꿔 끼울 수 없다.
 """
 import json
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+from functools import lru_cache
 from typing import Any, Literal, Optional
 
 import aiohttp
@@ -25,6 +27,18 @@ from MarketPulsePlatform.core.common.errors import RateLimitError, UnauthorizedE
 
 class HttpStatusError(UpstreamError):
     """데이터 소스가 4xx/5xx 를 돌려줬다."""
+
+
+@lru_cache(maxsize=1)
+def ssl_context() -> ssl.SSLContext:
+    """서버 인증서 확인 — 시스템 저장소에 certifi 묶음을 더한다 (설치돼 있을 때). Windows 저장소에는 없는 루트가 있다 (treasurydirect.gov)."""
+    context = ssl.create_default_context()
+    try:
+        import certifi
+    except ImportError:
+        return context
+    context.load_verify_locations(cafile=certifi.where())
+    return context
 
 
 async def _request(
@@ -39,7 +53,7 @@ async def _request(
     timeout: float = 30,
 ) -> Any:
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as session:
-        async with session.request(method, url, params=params, headers=headers, json=json_body, data=form_body) as resp:
+        async with session.request(method, url, params=params, headers=headers, json=json_body, data=form_body, ssl=ssl_context()) as resp:
             if resp.status in (401, 403):
                 raise UnauthorizedError(f"키가 거부됐습니다 ({resp.status}).")
             if resp.status == 429:

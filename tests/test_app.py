@@ -40,7 +40,7 @@ def test_providers_catalog(client, reference):
     res = client.get("/api/providers").json()
     body = {p["id"]: p for p in res["providers"]}
     assert res["total_providers"] == len(body) and set(res["groups"]) >= {"macro", "stock", "quant"}
-    assert sorted(body) == ["alphavantage", "bls", "dart", "db", "ecos", "eia", "fmp", "fred", "kis", "kosis", "krx", "marketpulse", "nasdaq", "nasdaqtrader", "oecd", "polygon", "quantlib", "sec", "social", "tiingo", "wsj", "yahoo"]
+    assert sorted(body) == ["alphavantage", "altdata", "bls", "cftc", "dart", "db", "defillama", "ecos", "eia", "epoch", "finmind", "finra", "fmp", "fred", "kalshi", "kis", "kosis", "krx", "marketpulse", "nasdaq", "nasdaqtrader", "nyfed", "oecd", "ofr", "polygon", "portwatch", "quantlib", "sec", "social", "tiingo", "treasury", "wsj", "yahoo"]
     fred = body["fred"]
     assert (fred["name"], fred["website"], fred["credentials"]) == (
         "FRED", "https://fred.stlouisfed.org", [{"key": "fred_api_key", "label": "API Key"}])

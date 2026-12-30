@@ -27,5 +27,6 @@
  {"menu_id": "backtest-results", "pkg_type": "MARKETPULSE", "menu_name": "Results", "menu_level": 2, "menu_icon": null, "menu_parent_id": "backtest", "menu_path": "/backtest?tab=results", "user_type_cd": null, "display_seq": 1, "use_yn": "Y", "first_page_yn": "N"},
  {"menu_id": "admin-monitor", "pkg_type": "MARKETPULSE", "menu_name": "Monitoring", "menu_level": 2, "menu_icon": null, "menu_parent_id": "admin", "menu_path": "/admin?tab=monitor", "user_type_cd": "admin", "display_seq": 1, "use_yn": "Y", "first_page_yn": "N"},
  {"menu_id": "admin-batch", "pkg_type": "MARKETPULSE", "menu_name": "Batch", "menu_level": 2, "menu_icon": null, "menu_parent_id": "admin", "menu_path": "/admin?tab=batch", "user_type_cd": "admin", "display_seq": 2, "use_yn": "Y", "first_page_yn": "N"},
- {"menu_id": "macro-themes", "pkg_type": "MARKETPULSE", "menu_name": "Themes", "menu_level": 2, "menu_icon": null, "menu_parent_id": "macro", "menu_path": "/macro?tab=themes", "user_type_cd": null, "display_seq": 3, "use_yn": "Y", "first_page_yn": "N"}
+ {"menu_id": "macro-themes", "pkg_type": "MARKETPULSE", "menu_name": "Themes", "menu_level": 2, "menu_icon": null, "menu_parent_id": "macro", "menu_path": "/macro?tab=themes", "user_type_cd": null, "display_seq": 3, "use_yn": "Y", "first_page_yn": "N"},
+ {"menu_id": "macro-signals", "pkg_type": "MARKETPULSE", "menu_name": "Signals", "menu_level": 2, "menu_icon": null, "menu_parent_id": "macro", "menu_path": "/macro?tab=signals", "user_type_cd": null, "display_seq": 4, "use_yn": "Y", "first_page_yn": "N"}
 ]

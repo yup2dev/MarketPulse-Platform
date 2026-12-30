@@ -184,7 +184,7 @@ sequenceDiagram
 
 | 구분 | provider |
 |---|---|
-| 무키 공개 API | KRX · Nasdaq · nasdaqtrader · OECD · WSJ · SEC EDGAR |
+| 무키 공개 API | KRX · Nasdaq · nasdaqtrader · OECD · WSJ · SEC EDGAR · FINRA · OFR · IMF PortWatch · 뉴욕 연준 · 미 재무부 · CFTC · Kalshi · Epoch AI · FinMind · DefiLlama |
 | 키 기반 (운영자 키) | FRED · ECOS · KOSIS · DART · FMP · Polygon · Alpha Vantage · Tiingo · EIA · BLS · 한국투자증권(KIS 순위) · Social |
 | 사용자 PC 실행 | Yahoo Finance · 한국투자증권 시세 · 차트 · 위험 지표(베타 …) · 내 계좌 잔고 · 주문 미리보기 (본인 키는 그 PC 에만 — 설정 › 증권 계좌. 운영 서버에는 KIS 키를 두지 않음. 주문 보내기는 꺼져 있음) |
 | 적재 DB · 계산 | MarketPulse DB · MarketPulse(백테스트 · 퀀트 · 서버 상태) · QuantLib |
